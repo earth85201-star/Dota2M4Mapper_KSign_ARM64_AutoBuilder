@@ -23,10 +23,9 @@ targets:
       - path: Sources/App
       - path: Sources/Core
       - path: Resources
-    info:
-      path: Config/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: Config/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.dota2m4.keymapper
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "104"

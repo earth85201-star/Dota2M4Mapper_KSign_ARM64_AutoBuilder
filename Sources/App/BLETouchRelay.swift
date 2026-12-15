@@ -15,16 +15,42 @@ public final class BLETouchRelay: NSObject, TouchSynthesizerBridge, CBCentralMan
     private var writeChar: CBCharacteristic?
     public var onStateChange: ((String) -> Void)?
 
-    public func startScanning() {
-        central = CBCentralManager(delegate: self, queue: .main)
+    @discardableResult
+    public func startScanning() -> Bool {
+        guard let desc = Bundle.main.object(forInfoDictionaryKey: "NSBluetoothAlwaysUsageDescription") as? String,
+              !desc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            onStateChange?("ไม่สามารถเปิด BLE ได้: Info.plist ไม่มีสิทธิ์ Bluetooth (ให้ใช้ไฟล์ project.yml + Info.plist เวอร์ชันล่าสุดแล้ว Build ใหม่)")
+            return false
+        }
+
+        if let existing = central {
+            if existing.state == .poweredOn {
+                onStateChange?("กำลังสแกนหา ESP32-S3 BLE Bridge...")
+                existing.scanForPeripherals(withServices: [serviceUUID], options: nil)
+            } else {
+                onStateChange?("Bluetooth ยังไม่พร้อม (สถานะ: \(existing.state.rawValue)) — กรุณาเปิด Bluetooth ใน Settings")
+            }
+            return true
+        }
+
+        onStateChange?("กำลังเริ่มต้น Bluetooth เพื่อค้นหา ESP32-S3 BLE Bridge...")
+        central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+        return true
     }
 
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        if central.state == .poweredOn {
-            onStateChange?("Bluetooth พร้อมใช้งาน · กำลังสแกนหา BLE HID Bridge...")
+        switch central.state {
+        case .poweredOn:
+            onStateChange?("Bluetooth พร้อมใช้งาน · กำลังสแกนหา ESP32-S3 BLE Bridge...")
             central.scanForPeripherals(withServices: [serviceUUID], options: nil)
-        } else {
-            onStateChange?("โหมด Slide Over Companion (เปิด Bluetooth เพื่อเชื่อมต่อ HID Bridge)")
+        case .unauthorized:
+            onStateChange?("ยังไม่ได้อนุญาต Bluetooth — เปิด Settings > Dota2M4Mapper > Bluetooth")
+        case .poweredOff:
+            onStateChange?("กรุณาเปิด Bluetooth บน iPad ก่อนกดเชื่อมต่อ BLE Bridge")
+        case .unsupported:
+            onStateChange?("อุปกรณ์นี้ไม่รองรับ Bluetooth LE")
+        default:
+            onStateChange?("โหมด Slide Over Companion (กำลังรอสถานะ Bluetooth...)")
         }
     }
 
@@ -65,29 +91,29 @@ public final class BLETouchRelay: NSObject, TouchSynthesizerBridge, CBCentralMan
         peripheral.writeValue(Data(bytes), for: char, type: .withoutResponse)
     }
 
-    @objc public func beginTouch(fingerId: Int, at point: CGPoint) {
-        sendPacket(cmd: 0x01, fingerId: fingerId, xPt: point.x, yPt: point.y)
+    @objc(beginTouch:x:y:) public func beginTouch(fingerId: Int, x: Double, y: Double) {
+        sendPacket(cmd: 0x01, fingerId: fingerId, xPt: CGFloat(x), yPt: CGFloat(y))
     }
 
-    @objc public func moveTouch(fingerId: Int, to point: CGPoint) {
-        sendPacket(cmd: 0x02, fingerId: fingerId, xPt: point.x, yPt: point.y)
+    @objc(moveTouch:x:y:) public func moveTouch(fingerId: Int, x: Double, y: Double) {
+        sendPacket(cmd: 0x02, fingerId: fingerId, xPt: CGFloat(x), yPt: CGFloat(y))
     }
 
-    @objc public func endTouch(fingerId: Int) {
+    @objc(endTouch:) public func endTouch(fingerId: Int) {
         sendPacket(cmd: 0x03, fingerId: fingerId, xPt: 0, yPt: 0)
     }
 
-    @objc public func tap(fingerId: Int, at point: CGPoint, durationMs: Int) {
-        beginTouch(fingerId: fingerId, at: point)
+    @objc(tapTouch:x:y:durationMs:) public func tap(fingerId: Int, x: Double, y: Double, durationMs: Int) {
+        beginTouch(fingerId: fingerId, x: x, y: y)
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(durationMs)) { [weak self] in
             self?.endTouch(fingerId: fingerId)
         }
     }
 
-    @objc public func quickcastDrag(fingerId: Int, from start: CGPoint, to end: CGPoint) {
-        beginTouch(fingerId: fingerId, at: start)
+    @objc(quickcastTouch:fromX:fromY:toX:toY:) public func quickcastDrag(fingerId: Int, fromX: Double, fromY: Double, toX: Double, toY: Double) {
+        beginTouch(fingerId: fingerId, x: fromX, y: fromY)
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(16)) { [weak self] in
-            self?.moveTouch(fingerId: fingerId, to: end)
+            self?.moveTouch(fingerId: fingerId, x: toX, y: toY)
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(24)) { [weak self] in
                 self?.endTouch(fingerId: fingerId)
             }

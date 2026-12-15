@@ -13,13 +13,14 @@
 --------------------------------------------------------------------
 ขั้นตอนที่ 1: อัปโหลดไฟล์ทั้งหมดในชุดนี้ขึ้น GitHub Repository (สร้างแบบ Private ได้ฟรี)
 ขั้นตอนที่ 2: เปิดแท็บ "Actions" บน GitHub แล้วกด Run workflow "Build KSign ARM64 IPA & Dylib"
-ขั้นตอนที่ 3: รอประมาณ 2 นาที GitHub (macOS-15 + Xcode) จะคอมไพล์ไฟล์จริงให้ 2 ไฟล์:
-   - Dota2M4Mapper_KSign_ARM64.ipa  -> นำเข้า KSign แล้วกด Sign & Install ได้เลยทันที!
-   - Dota2M4KeyMapper_ARM64.dylib -> ใช้ใน KSign > เลือก .ipa เกม Dota 2 > Add Library / Inject Dylib!
+ขั้นตอนที่ 3: รอประมาณ 2 นาที GitHub (macOS-14 + Xcode) จะคอมไพล์ไฟล์จริงให้ 2 ไฟล์:
+   - Dota2M4Mapper_KSign_ARM64.ipa  -> แอปคู่ขนาน (Companion App) ใช้จับเวลา Roshan, ดูคีย์ลัด, หรือส่งคำสั่งผ่าน BLE Bridge (ESP32-S3)
+   - Dota2M4KeyMapper_ARM64.dylib -> **สำคัญมาก!** สำหรับฉีดเข้า .ipa เกม Dota 2 Mobile ใน KSign (Add Library / Inject Dylib) เพื่อให้กดคีย์บอร์ดและเลื่อนกล้องขอบจอในเกมได้จริงโดยไม่ต้องใช้อุปกรณ์เสริม!
 
-วิธีตั้งค่า KSign ก่อนกด Sign:
-- ปิดการเพิ่ม Entitlements พิเศษ (ใช้ Entitlements มาตรฐานของใบรับรอง)
-- เปิด "Remove Watch App" / "Enable File Sharing" ได้ตามปกติ
-- หากติดตั้งแอปตัวเกมที่ฉีด .dylib ให้เลือก "Add Library" -> เลือก Dota2M4KeyMapper_ARM64.dylib
+วิธีตั้งค่า KSign เพื่อให้ Keymapping + Edge Panning ทำงานในเกมจริง:
+- เนื่องจากระบบความปลอดภัย iPadOS ไม่อนุญาตให้แอปแยกต่างหากไปกดจอแทนอีกแอปได้
+- ให้เปิด KSign > เลือกไฟล์ .ipa ของตัวเกม Dota 2 Mobile > กด "Add Library / Inject Dylib"
+- เลือกไฟล์ Dota2M4KeyMapper_ARM64.dylib แล้วกด Sign & Install ตัวเกมที่ฉีดแล้ว
+- เมื่อเข้าเกมจะเห็นปุ่ม "M4 ON" เล็กๆ ด้านบนจอ (แตะเปิด/ปิดได้) เลื่อนเมาส์ชนขอบจอและกดคีย์บอร์ดได้ทันที!
 
 โปรไฟล์ที่แนบมา: Dota 2 PC Standard (QWER) (24 ปุ่ม · Edge Pan 60Hz)
