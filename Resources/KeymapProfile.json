@@ -1,0 +1,598 @@
+{
+  "schemaVersion": "1.1.0",
+  "profileId": "dota-pc-qwer",
+  "profileName": "Dota 2 PC Standard (QWER)",
+  "exportedAt": "2026-12-15T17:15:42.131Z",
+  "deviceTarget": {
+    "model": "iPad Air 11\" (M4)",
+    "logicalPoints": {
+      "width": 1180,
+      "height": 820
+    },
+    "nativePixels": {
+      "width": 2360,
+      "height": 1640
+    },
+    "scaleFactor": 2,
+    "refreshRateHz": 60
+  },
+  "mouseCamera": {
+    "edgePanEnabled": true,
+    "edgeZonePt": 34,
+    "panSpeed": 2.6,
+    "accelerationCurve": "smooth",
+    "cameraGripEnabled": true,
+    "cameraGripButton": "middle",
+    "invertGrip": false,
+    "pointerLockEnabled": true,
+    "hideSystemCursor": true,
+    "rightClickMoveEnabled": true,
+    "rightClickContinuousHold": true,
+    "safeDragAnchorX": 50,
+    "safeDragAnchorY": 46,
+    "safeDragRadiusPt": 160,
+    "minimapClickJump": true,
+    "recenterKey": "F1",
+    "recenterKeyCode": "F1",
+    "smoothingFactor": 0.78,
+    "refreshRateHz": 60
+  },
+  "bindings": [
+    {
+      "id": "joy-move",
+      "label": "เดิน / Right-Click Move",
+      "key": "RMB / WASD",
+      "keyCode": "Mouse2",
+      "modifiers": [],
+      "category": "movement",
+      "triggerMode": "joystick",
+      "normalizedPct": {
+        "x": 13,
+        "y": 83.2
+      },
+      "ipadPoints": {
+        "x": 153,
+        "y": 682
+      },
+      "nativePixels": {
+        "x": 307,
+        "y": 1364
+      },
+      "radiusPt": 76,
+      "aimRangePt": null
+    },
+    {
+      "id": "skill-q",
+      "label": "สกิล 1 (Shrapnel)",
+      "key": "Q",
+      "keyCode": "KeyQ",
+      "modifiers": [],
+      "category": "skill",
+      "triggerMode": "quickcast",
+      "normalizedPct": {
+        "x": 78.2,
+        "y": 79.8
+      },
+      "ipadPoints": {
+        "x": 923,
+        "y": 654
+      },
+      "nativePixels": {
+        "x": 1846,
+        "y": 1309
+      },
+      "radiusPt": 34,
+      "aimRangePt": 95
+    },
+    {
+      "id": "skill-w",
+      "label": "สกิล 2 (Take Aim)",
+      "key": "W",
+      "keyCode": "KeyW",
+      "modifiers": [],
+      "category": "skill",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 81.7,
+        "y": 71.2
+      },
+      "ipadPoints": {
+        "x": 964,
+        "y": 584
+      },
+      "nativePixels": {
+        "x": 1928,
+        "y": 1168
+      },
+      "radiusPt": 34,
+      "aimRangePt": null
+    },
+    {
+      "id": "skill-r",
+      "label": "อัลติเมท (Assassinate)",
+      "key": "R",
+      "keyCode": "KeyR",
+      "modifiers": [],
+      "category": "skill",
+      "triggerMode": "quickcast",
+      "normalizedPct": {
+        "x": 88.8,
+        "y": 67.6
+      },
+      "ipadPoints": {
+        "x": 1048,
+        "y": 554
+      },
+      "nativePixels": {
+        "x": 2096,
+        "y": 1109
+      },
+      "radiusPt": 38,
+      "aimRangePt": 115
+    },
+    {
+      "id": "lvl-q",
+      "label": "อัปเลเวลสกิล 1 (+)",
+      "key": "Ctrl+Q",
+      "keyCode": "KeyQ",
+      "modifiers": [
+        "ctrl"
+      ],
+      "category": "skill",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 81.1,
+        "y": 80.5
+      },
+      "ipadPoints": {
+        "x": 957,
+        "y": 660
+      },
+      "nativePixels": {
+        "x": 1914,
+        "y": 1320
+      },
+      "radiusPt": 18,
+      "aimRangePt": null
+    },
+    {
+      "id": "lvl-w",
+      "label": "อัปเลเวลสกิล 2 (+)",
+      "key": "Ctrl+W",
+      "keyCode": "KeyW",
+      "modifiers": [
+        "ctrl"
+      ],
+      "category": "skill",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 84.3,
+        "y": 73.6
+      },
+      "ipadPoints": {
+        "x": 995,
+        "y": 604
+      },
+      "nativePixels": {
+        "x": 1989,
+        "y": 1207
+      },
+      "radiusPt": 18,
+      "aimRangePt": null
+    },
+    {
+      "id": "combat-attack",
+      "label": "โจมตีปกติ (Attack)",
+      "key": "A",
+      "keyCode": "KeyA",
+      "modifiers": [],
+      "category": "combat",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 89.2,
+        "y": 83.5
+      },
+      "ipadPoints": {
+        "x": 1053,
+        "y": 685
+      },
+      "nativePixels": {
+        "x": 2105,
+        "y": 1369
+      },
+      "radiusPt": 52,
+      "aimRangePt": null
+    },
+    {
+      "id": "combat-lasthit",
+      "label": "ลาสครีป (Last Hit)",
+      "key": "C",
+      "keyCode": "KeyC",
+      "modifiers": [],
+      "category": "combat",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 70.6,
+        "y": 75.5
+      },
+      "ipadPoints": {
+        "x": 833,
+        "y": 619
+      },
+      "nativePixels": {
+        "x": 1666,
+        "y": 1238
+      },
+      "radiusPt": 26,
+      "aimRangePt": null
+    },
+    {
+      "id": "combat-stop",
+      "label": "หยุดแอนิเมชัน (Stop)",
+      "key": "S",
+      "keyCode": "KeyS",
+      "modifiers": [],
+      "category": "combat",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 96,
+        "y": 76
+      },
+      "ipadPoints": {
+        "x": 1133,
+        "y": 623
+      },
+      "nativePixels": {
+        "x": 2266,
+        "y": 1246
+      },
+      "radiusPt": 26,
+      "aimRangePt": null
+    },
+    {
+      "id": "combat-heroes",
+      "label": "ล็อกเป้าฮีโร่ (Heroes)",
+      "key": "Space",
+      "keyCode": "Space",
+      "modifiers": [],
+      "category": "combat",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 96,
+        "y": 89.2
+      },
+      "ipadPoints": {
+        "x": 1133,
+        "y": 731
+      },
+      "nativePixels": {
+        "x": 2266,
+        "y": 1463
+      },
+      "radiusPt": 26,
+      "aimRangePt": null
+    },
+    {
+      "id": "combat-tp",
+      "label": "วาร์ป TP Scroll",
+      "key": "T",
+      "keyCode": "KeyT",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 95.6,
+        "y": 67.6
+      },
+      "ipadPoints": {
+        "x": 1128,
+        "y": 554
+      },
+      "nativePixels": {
+        "x": 2256,
+        "y": 1109
+      },
+      "radiusPt": 26,
+      "aimRangePt": null
+    },
+    {
+      "id": "item-1",
+      "label": "ไอเทมช่อง 1",
+      "key": "1",
+      "keyCode": "Digit1",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "quickcast",
+      "normalizedPct": {
+        "x": 61.2,
+        "y": 86.2
+      },
+      "ipadPoints": {
+        "x": 722,
+        "y": 707
+      },
+      "nativePixels": {
+        "x": 1444,
+        "y": 1414
+      },
+      "radiusPt": 22,
+      "aimRangePt": 90
+    },
+    {
+      "id": "item-2",
+      "label": "ไอเทมช่อง 2",
+      "key": "2",
+      "keyCode": "Digit2",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 65.4,
+        "y": 86.2
+      },
+      "ipadPoints": {
+        "x": 772,
+        "y": 707
+      },
+      "nativePixels": {
+        "x": 1543,
+        "y": 1414
+      },
+      "radiusPt": 22,
+      "aimRangePt": null
+    },
+    {
+      "id": "item-3",
+      "label": "ไอเทมช่อง 3",
+      "key": "3",
+      "keyCode": "Digit3",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 69.5,
+        "y": 86.2
+      },
+      "ipadPoints": {
+        "x": 820,
+        "y": 707
+      },
+      "nativePixels": {
+        "x": 1640,
+        "y": 1414
+      },
+      "radiusPt": 22,
+      "aimRangePt": null
+    },
+    {
+      "id": "item-4",
+      "label": "ไอเทมช่อง 4",
+      "key": "4",
+      "keyCode": "Digit4",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 61.2,
+        "y": 93.2
+      },
+      "ipadPoints": {
+        "x": 722,
+        "y": 764
+      },
+      "nativePixels": {
+        "x": 1444,
+        "y": 1528
+      },
+      "radiusPt": 22,
+      "aimRangePt": null
+    },
+    {
+      "id": "item-5",
+      "label": "ไอเทมช่อง 5",
+      "key": "5",
+      "keyCode": "Digit5",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 65.4,
+        "y": 93.2
+      },
+      "ipadPoints": {
+        "x": 772,
+        "y": 764
+      },
+      "nativePixels": {
+        "x": 1543,
+        "y": 1528
+      },
+      "radiusPt": 22,
+      "aimRangePt": null
+    },
+    {
+      "id": "item-6",
+      "label": "ไอเทมช่อง 6",
+      "key": "6",
+      "keyCode": "Digit6",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 69.5,
+        "y": 93.2
+      },
+      "ipadPoints": {
+        "x": 820,
+        "y": 764
+      },
+      "nativePixels": {
+        "x": 1640,
+        "y": 1528
+      },
+      "radiusPt": 22,
+      "aimRangePt": null
+    },
+    {
+      "id": "item-neutral",
+      "label": "ไอเทมป่า (Neutral)",
+      "key": "N",
+      "keyCode": "KeyN",
+      "modifiers": [],
+      "category": "item",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 73.2,
+        "y": 85.2
+      },
+      "ipadPoints": {
+        "x": 864,
+        "y": 699
+      },
+      "nativePixels": {
+        "x": 1728,
+        "y": 1397
+      },
+      "radiusPt": 18,
+      "aimRangePt": null
+    },
+    {
+      "id": "eco-shop",
+      "label": "เปิดร้านค้า (Shop)",
+      "key": "B",
+      "keyCode": "KeyB",
+      "modifiers": [],
+      "category": "economy",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 94.8,
+        "y": 4.6
+      },
+      "ipadPoints": {
+        "x": 1119,
+        "y": 38
+      },
+      "nativePixels": {
+        "x": 2237,
+        "y": 75
+      },
+      "radiusPt": 26,
+      "aimRangePt": null
+    },
+    {
+      "id": "eco-quickbuy",
+      "label": "ซื้อด่วน (Quickbuy)",
+      "key": "F5",
+      "keyCode": "F5",
+      "modifiers": [],
+      "category": "economy",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 89,
+        "y": 10
+      },
+      "ipadPoints": {
+        "x": 1050,
+        "y": 82
+      },
+      "nativePixels": {
+        "x": 2100,
+        "y": 164
+      },
+      "radiusPt": 24,
+      "aimRangePt": null
+    },
+    {
+      "id": "eco-courier",
+      "label": "เรียกคูเรียร์ (Courier)",
+      "key": "F3",
+      "keyCode": "F3",
+      "modifiers": [],
+      "category": "economy",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 91.2,
+        "y": 17
+      },
+      "ipadPoints": {
+        "x": 1076,
+        "y": 139
+      },
+      "nativePixels": {
+        "x": 2152,
+        "y": 279
+      },
+      "radiusPt": 24,
+      "aimRangePt": null
+    },
+    {
+      "id": "cam-minimap-expand",
+      "label": "ขยายแผนที่ (Minimap)",
+      "key": "Tab",
+      "keyCode": "Tab",
+      "modifiers": [],
+      "category": "camera",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 16.6,
+        "y": 3.3
+      },
+      "ipadPoints": {
+        "x": 196,
+        "y": 27
+      },
+      "nativePixels": {
+        "x": 392,
+        "y": 54
+      },
+      "radiusPt": 18,
+      "aimRangePt": null
+    },
+    {
+      "id": "comm-ping",
+      "label": "ปิงตำแหน่ง (Ping)",
+      "key": "G",
+      "keyCode": "KeyG",
+      "modifiers": [],
+      "category": "camera",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 6.1,
+        "y": 24.5
+      },
+      "ipadPoints": {
+        "x": 72,
+        "y": 201
+      },
+      "nativePixels": {
+        "x": 144,
+        "y": 402
+      },
+      "radiusPt": 20,
+      "aimRangePt": null
+    },
+    {
+      "id": "comm-chat",
+      "label": "แชททีม (Chat)",
+      "key": "Enter",
+      "keyCode": "Enter",
+      "modifiers": [],
+      "category": "economy",
+      "triggerMode": "tap",
+      "normalizedPct": {
+        "x": 11,
+        "y": 24.5
+      },
+      "ipadPoints": {
+        "x": 130,
+        "y": 201
+      },
+      "nativePixels": {
+        "x": 260,
+        "y": 402
+      },
+      "radiusPt": 20,
+      "aimRangePt": null
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "edgePanEnabled": true,
+  "edgeZonePt": 34,
+  "panSpeed": 2.6,
+  "accelerationCurve": "smooth",
+  "cameraGripEnabled": true,
+  "cameraGripButton": "middle",
+  "invertGrip": false,
+  "pointerLockEnabled": true,
+  "hideSystemCursor": true,
+  "rightClickMoveEnabled": true,
+  "rightClickContinuousHold": true,
+  "safeDragAnchorX": 50,
+  "safeDragAnchorY": 46,
+  "safeDragRadiusPt": 160,
+  "minimapClickJump": true,
+  "recenterKey": "F1",
+  "recenterKeyCode": "F1",
+  "smoothingFactor": 0.78,
+  "refreshRateHz": 60
+}
