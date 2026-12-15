@@ -1,8 +1,8 @@
 // Dota2M4App.swift
 // Crash-Safe Standalone Companion App for iPad Air 11" (M4) (2360x1640 px / 1180x820 pt)
 // Includes:
-// 1) Fullscreen 1:1 Calibration Crosshairs for iPadOS Switch Control / AssistiveTouch (Free, No Game Mod)
-// 2) Live Mouse Edge-Panning & Keyboard Touch Visualizer
+// 1) Pixel-Exact Fullscreen 1:1 Calibration Crosshairs for iPadOS Switch Control / AssistiveTouch
+// 2) Live PC-Grade Mouse Edge-Panning & Keyboard Touch Visualizer
 // 3) Crash-Safe BLE HID Bridge Relay (ESP32-S3) for Full PC Controls without Game Mod
 
 import SwiftUI
@@ -16,6 +16,7 @@ struct CalibrationPoint: Identifiable {
     let label: String
     let xPct: CGFloat
     let yPct: CGFloat
+    let radiusPt: CGFloat
 }
 
 @main
@@ -147,36 +148,36 @@ struct FullscreenCalibrationView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Color(red: 0.03, green: 0.04, blue: 0.06).ignoresSafeArea()
+                Color(red: 0.03, green: 0.04, blue: 0.06)
 
                 // Edge Panning Zone Visual Frame
                 Rectangle()
                     .strokeBorder(Color(red: 0.898, green: 0.325, blue: 0.271).opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                     .padding(34)
-                    .ignoresSafeArea()
 
-                // All 1:1 calibrated target points matching Dota 2 Mobile HUD
+                // All 1:1 calibrated target points centered with 0px safe-area/label drift
                 ForEach(points) { pt in
                     let px = geo.size.width * pt.xPct
                     let py = geo.size.height * pt.yPct
-                    VStack(spacing: 2) {
-                        ZStack {
-                            Circle()
-                                .stroke(Color(red: 0.898, green: 0.325, blue: 0.271), lineWidth: 2)
-                                .frame(width: 46, height: 46)
-                                .background(Circle().fill(Color(red: 0.898, green: 0.325, blue: 0.271).opacity(0.18)))
-                            Text(pt.key)
-                                .font(.system(size: 13, weight: .bold, design: .monospaced))
-                                .foregroundColor(.white)
-                        }
-                        Text(pt.label)
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundColor(Color.white.opacity(0.85))
-                            .lineLimit(1)
-                            .padding(.horizontal, 4)
-                            .background(Color.black.opacity(0.7))
+                    let diameter = max(28, min(140, pt.radiusPt * 2))
+                    ZStack {
+                        Circle()
+                            .stroke(Color(red: 0.898, green: 0.325, blue: 0.271), lineWidth: 2)
+                            .frame(width: diameter, height: diameter)
+                            .background(Circle().fill(Color(red: 0.898, green: 0.325, blue: 0.271).opacity(0.18)))
+                        Circle()
+                            .fill(Color.white.opacity(0.9))
+                            .frame(width: 4, height: 4)
+                        Text(pt.key)
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.black.opacity(0.85))
                             .cornerRadius(4)
+                            .offset(y: -(diameter * 0.5) - 10)
                     }
+                    .frame(width: diameter, height: diameter)
                     .position(x: px, y: py)
                 }
 
@@ -258,30 +259,30 @@ struct CompanionDashboardView: View {
     @State private var timerActive = false
 
     private let calibrationPoints: [CalibrationPoint] = [
-        CalibrationPoint(id: "joy-move", key: "RMB / WASD", label: "เดิน / Right-Click Move", xPct: 0.1300, yPct: 0.8320),
-        CalibrationPoint(id: "skill-q", key: "Q", label: "สกิล 1 (Shrapnel)", xPct: 0.7820, yPct: 0.7980),
-        CalibrationPoint(id: "skill-w", key: "W", label: "สกิล 2 (Take Aim)", xPct: 0.8170, yPct: 0.7120),
-        CalibrationPoint(id: "skill-r", key: "R", label: "อัลติเมท (Assassinate)", xPct: 0.8880, yPct: 0.6760),
-        CalibrationPoint(id: "lvl-q", key: "Ctrl+Q", label: "อัปเลเวลสกิล 1 (+)", xPct: 0.8110, yPct: 0.8050),
-        CalibrationPoint(id: "lvl-w", key: "Ctrl+W", label: "อัปเลเวลสกิล 2 (+)", xPct: 0.8430, yPct: 0.7360),
-        CalibrationPoint(id: "combat-attack", key: "A", label: "โจมตีปกติ (Attack)", xPct: 0.8920, yPct: 0.8350),
-        CalibrationPoint(id: "combat-lasthit", key: "C", label: "ลาสครีป (Last Hit)", xPct: 0.7060, yPct: 0.7550),
-        CalibrationPoint(id: "combat-stop", key: "S", label: "หยุดแอนิเมชัน (Stop)", xPct: 0.9600, yPct: 0.7600),
-        CalibrationPoint(id: "combat-heroes", key: "Space", label: "ล็อกเป้าฮีโร่ (Heroes)", xPct: 0.9600, yPct: 0.8920),
-        CalibrationPoint(id: "combat-tp", key: "T", label: "วาร์ป TP Scroll", xPct: 0.9560, yPct: 0.6760),
-        CalibrationPoint(id: "item-1", key: "1", label: "ไอเทมช่อง 1", xPct: 0.6120, yPct: 0.8620),
-        CalibrationPoint(id: "item-2", key: "2", label: "ไอเทมช่อง 2", xPct: 0.6540, yPct: 0.8620),
-        CalibrationPoint(id: "item-3", key: "3", label: "ไอเทมช่อง 3", xPct: 0.6950, yPct: 0.8620),
-        CalibrationPoint(id: "item-4", key: "4", label: "ไอเทมช่อง 4", xPct: 0.6120, yPct: 0.9320),
-        CalibrationPoint(id: "item-5", key: "5", label: "ไอเทมช่อง 5", xPct: 0.6540, yPct: 0.9320),
-        CalibrationPoint(id: "item-6", key: "6", label: "ไอเทมช่อง 6", xPct: 0.6950, yPct: 0.9320),
-        CalibrationPoint(id: "item-neutral", key: "N", label: "ไอเทมป่า (Neutral)", xPct: 0.7320, yPct: 0.8520),
-        CalibrationPoint(id: "eco-shop", key: "B", label: "เปิดร้านค้า (Shop)", xPct: 0.9480, yPct: 0.0460),
-        CalibrationPoint(id: "eco-quickbuy", key: "F5", label: "ซื้อด่วน (Quickbuy)", xPct: 0.8900, yPct: 0.1000),
-        CalibrationPoint(id: "eco-courier", key: "F3", label: "เรียกคูเรียร์ (Courier)", xPct: 0.9120, yPct: 0.1700),
-        CalibrationPoint(id: "cam-minimap-expand", key: "Tab", label: "ขยายแผนที่ (Minimap)", xPct: 0.1660, yPct: 0.0330),
-        CalibrationPoint(id: "comm-ping", key: "G", label: "ปิงตำแหน่ง (Ping)", xPct: 0.0610, yPct: 0.2450),
-        CalibrationPoint(id: "comm-chat", key: "Enter", label: "แชททีม (Chat)", xPct: 0.1100, yPct: 0.2450)
+        CalibrationPoint(id: "joy-move", key: "RMB / WASD", label: "เดิน / Right-Click Move", xPct: 0.1300, yPct: 0.8320, radiusPt: 76),
+        CalibrationPoint(id: "skill-q", key: "Q", label: "สกิล 1 (Shrapnel)", xPct: 0.7770, yPct: 0.7920, radiusPt: 32),
+        CalibrationPoint(id: "skill-w", key: "W", label: "สกิล 2 (Take Aim)", xPct: 0.8120, yPct: 0.7060, radiusPt: 32),
+        CalibrationPoint(id: "skill-r", key: "R", label: "อัลติเมท (Assassinate)", xPct: 0.8880, yPct: 0.6730, radiusPt: 36),
+        CalibrationPoint(id: "lvl-q", key: "Ctrl+Q", label: "อัปเลเวลสกิล 1 (+)", xPct: 0.8110, yPct: 0.8070, radiusPt: 16),
+        CalibrationPoint(id: "lvl-w", key: "Ctrl+W", label: "อัปเลเวลสกิล 2 (+)", xPct: 0.8420, yPct: 0.7360, radiusPt: 16),
+        CalibrationPoint(id: "combat-attack", key: "A", label: "โจมตีปกติ (Attack)", xPct: 0.8930, yPct: 0.8340, radiusPt: 50),
+        CalibrationPoint(id: "combat-lasthit", key: "C", label: "ลาสครีป (Last Hit)", xPct: 0.7060, yPct: 0.7550, radiusPt: 24),
+        CalibrationPoint(id: "combat-stop", key: "S", label: "หยุดแอนิเมชัน (Stop)", xPct: 0.9580, yPct: 0.7550, radiusPt: 23),
+        CalibrationPoint(id: "combat-heroes", key: "Space", label: "ล็อกเป้าฮีโร่ (Heroes)", xPct: 0.9580, yPct: 0.8880, radiusPt: 23),
+        CalibrationPoint(id: "combat-tp", key: "T", label: "วาร์ป TP Scroll", xPct: 0.9560, yPct: 0.6680, radiusPt: 23),
+        CalibrationPoint(id: "item-1", key: "1", label: "ไอเทมช่อง 1", xPct: 0.6130, yPct: 0.8650, radiusPt: 20),
+        CalibrationPoint(id: "item-2", key: "2", label: "ไอเทมช่อง 2", xPct: 0.6550, yPct: 0.8650, radiusPt: 20),
+        CalibrationPoint(id: "item-3", key: "3", label: "ไอเทมช่อง 3", xPct: 0.6960, yPct: 0.8650, radiusPt: 20),
+        CalibrationPoint(id: "item-4", key: "4", label: "ไอเทมช่อง 4", xPct: 0.6130, yPct: 0.9310, radiusPt: 20),
+        CalibrationPoint(id: "item-5", key: "5", label: "ไอเทมช่อง 5", xPct: 0.6550, yPct: 0.9310, radiusPt: 20),
+        CalibrationPoint(id: "item-6", key: "6", label: "ไอเทมช่อง 6", xPct: 0.6960, yPct: 0.9310, radiusPt: 20),
+        CalibrationPoint(id: "item-neutral", key: "N", label: "ไอเทมป่า (Neutral)", xPct: 0.7310, yPct: 0.8500, radiusPt: 16),
+        CalibrationPoint(id: "eco-shop", key: "B", label: "เปิดร้านค้า (Shop)", xPct: 0.9480, yPct: 0.0460, radiusPt: 24),
+        CalibrationPoint(id: "eco-quickbuy", key: "F5", label: "ซื้อด่วน (Quickbuy)", xPct: 0.8900, yPct: 0.0990, radiusPt: 22),
+        CalibrationPoint(id: "eco-courier", key: "F3", label: "เรียกคูเรียร์ (Courier)", xPct: 0.9120, yPct: 0.1690, radiusPt: 22),
+        CalibrationPoint(id: "cam-minimap-expand", key: "Tab", label: "ขยายแผนที่ (Minimap)", xPct: 0.1660, yPct: 0.0330, radiusPt: 16),
+        CalibrationPoint(id: "comm-ping", key: "G", label: "ปิงตำแหน่ง (Ping)", xPct: 0.0600, yPct: 0.2410, radiusPt: 18),
+        CalibrationPoint(id: "comm-chat", key: "Enter", label: "แชททีม (Chat)", xPct: 0.1100, yPct: 0.2410, radiusPt: 18)
     ]
 
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()

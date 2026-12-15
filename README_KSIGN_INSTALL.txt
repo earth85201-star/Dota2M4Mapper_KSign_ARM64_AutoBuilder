@@ -13,7 +13,7 @@
 --------------------------------------------------------------------
 ขั้นตอนที่ 1: อัปโหลดไฟล์ทั้งหมดในชุดนี้ขึ้น GitHub Repository (สร้างแบบ Private ได้ฟรี)
 ขั้นตอนที่ 2: เปิดแท็บ "Actions" บน GitHub แล้วกด Run workflow "Build KSign ARM64 IPA & Dylib"
-ขั้นตอนที่ 3: รอประมาณ 2 นาที GitHub (macOS-14 + Xcode) จะคอมไพล์ไฟล์จริงให้ 2 ไฟล์:
+ขั้นตอนที่ 3: รอประมาณ 2 นาที GitHub (macOS + Xcode) จะคอมไพล์ไฟล์จริงให้ 2 ไฟล์:
    - Dota2M4Mapper_KSign_ARM64.ipa  -> แอปคู่ขนาน (Companion App) ใช้จับเวลา Roshan, ดูคีย์ลัด, หรือส่งคำสั่งผ่าน BLE Bridge (ESP32-S3)
    - Dota2M4KeyMapper_ARM64.dylib -> **สำคัญมาก!** สำหรับฉีดเข้า .ipa เกม Dota 2 Mobile ใน KSign (Add Library / Inject Dylib) เพื่อให้กดคีย์บอร์ดและเลื่อนกล้องขอบจอในเกมได้จริงโดยไม่ต้องใช้อุปกรณ์เสริม!
 

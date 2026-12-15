@@ -2,7 +2,7 @@
   "schemaVersion": "1.1.0",
   "profileId": "dota-pc-qwer",
   "profileName": "Dota 2 PC Standard (QWER)",
-  "exportedAt": "2026-12-15T18:26:26.818Z",
+  "exportedAt": "2026-12-15T19:07:40.578Z",
   "deviceTarget": {
     "model": "iPad Air 11\" (M4)",
     "logicalPoints": {
@@ -29,12 +29,12 @@
     "rightClickMoveEnabled": true,
     "rightClickContinuousHold": true,
     "safeDragAnchorX": 50,
-    "safeDragAnchorY": 46,
-    "safeDragRadiusPt": 160,
+    "safeDragAnchorY": 36,
+    "safeDragRadiusPt": 150,
     "minimapClickJump": true,
     "recenterKey": "F1",
     "recenterKeyCode": "F1",
-    "smoothingFactor": 0.78,
+    "smoothingFactor": 0.82,
     "refreshRateHz": 60
   },
   "bindings": [
@@ -70,18 +70,18 @@
       "category": "skill",
       "triggerMode": "quickcast",
       "normalizedPct": {
-        "x": 78.2,
-        "y": 79.8
+        "x": 77.7,
+        "y": 79.2
       },
       "ipadPoints": {
-        "x": 923,
-        "y": 654
+        "x": 917,
+        "y": 649
       },
       "nativePixels": {
-        "x": 1846,
-        "y": 1309
+        "x": 1834,
+        "y": 1299
       },
-      "radiusPt": 34,
+      "radiusPt": 32,
       "aimRangePt": 95
     },
     {
@@ -93,18 +93,18 @@
       "category": "skill",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 81.7,
-        "y": 71.2
+        "x": 81.2,
+        "y": 70.6
       },
       "ipadPoints": {
-        "x": 964,
-        "y": 584
+        "x": 958,
+        "y": 579
       },
       "nativePixels": {
-        "x": 1928,
-        "y": 1168
+        "x": 1916,
+        "y": 1158
       },
-      "radiusPt": 34,
+      "radiusPt": 32,
       "aimRangePt": null
     },
     {
@@ -117,17 +117,17 @@
       "triggerMode": "quickcast",
       "normalizedPct": {
         "x": 88.8,
-        "y": 67.6
+        "y": 67.3
       },
       "ipadPoints": {
         "x": 1048,
-        "y": 554
+        "y": 552
       },
       "nativePixels": {
         "x": 2096,
-        "y": 1109
+        "y": 1104
       },
-      "radiusPt": 38,
+      "radiusPt": 36,
       "aimRangePt": 115
     },
     {
@@ -142,17 +142,17 @@
       "triggerMode": "tap",
       "normalizedPct": {
         "x": 81.1,
-        "y": 80.5
+        "y": 80.7
       },
       "ipadPoints": {
         "x": 957,
-        "y": 660
+        "y": 662
       },
       "nativePixels": {
         "x": 1914,
-        "y": 1320
+        "y": 1323
       },
-      "radiusPt": 18,
+      "radiusPt": 16,
       "aimRangePt": null
     },
     {
@@ -166,18 +166,18 @@
       "category": "skill",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 84.3,
+        "x": 84.2,
         "y": 73.6
       },
       "ipadPoints": {
-        "x": 995,
+        "x": 994,
         "y": 604
       },
       "nativePixels": {
-        "x": 1989,
+        "x": 1987,
         "y": 1207
       },
-      "radiusPt": 18,
+      "radiusPt": 16,
       "aimRangePt": null
     },
     {
@@ -189,18 +189,18 @@
       "category": "combat",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 89.2,
-        "y": 83.5
+        "x": 89.3,
+        "y": 83.4
       },
       "ipadPoints": {
-        "x": 1053,
-        "y": 685
+        "x": 1054,
+        "y": 684
       },
       "nativePixels": {
-        "x": 2105,
-        "y": 1369
+        "x": 2107,
+        "y": 1368
       },
-      "radiusPt": 52,
+      "radiusPt": 50,
       "aimRangePt": null
     },
     {
@@ -223,7 +223,7 @@
         "x": 1666,
         "y": 1238
       },
-      "radiusPt": 26,
+      "radiusPt": 24,
       "aimRangePt": null
     },
     {
@@ -235,18 +235,18 @@
       "category": "combat",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 96,
-        "y": 76
+        "x": 95.8,
+        "y": 75.5
       },
       "ipadPoints": {
-        "x": 1133,
-        "y": 623
+        "x": 1130,
+        "y": 619
       },
       "nativePixels": {
-        "x": 2266,
-        "y": 1246
+        "x": 2261,
+        "y": 1238
       },
-      "radiusPt": 26,
+      "radiusPt": 23,
       "aimRangePt": null
     },
     {
@@ -258,18 +258,18 @@
       "category": "combat",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 96,
-        "y": 89.2
+        "x": 95.8,
+        "y": 88.8
       },
       "ipadPoints": {
-        "x": 1133,
-        "y": 731
+        "x": 1130,
+        "y": 728
       },
       "nativePixels": {
-        "x": 2266,
-        "y": 1463
+        "x": 2261,
+        "y": 1456
       },
-      "radiusPt": 26,
+      "radiusPt": 23,
       "aimRangePt": null
     },
     {
@@ -282,17 +282,17 @@
       "triggerMode": "tap",
       "normalizedPct": {
         "x": 95.6,
-        "y": 67.6
+        "y": 66.8
       },
       "ipadPoints": {
         "x": 1128,
-        "y": 554
+        "y": 548
       },
       "nativePixels": {
         "x": 2256,
-        "y": 1109
+        "y": 1096
       },
-      "radiusPt": 26,
+      "radiusPt": 23,
       "aimRangePt": null
     },
     {
@@ -304,18 +304,18 @@
       "category": "item",
       "triggerMode": "quickcast",
       "normalizedPct": {
-        "x": 61.2,
-        "y": 86.2
+        "x": 61.3,
+        "y": 86.5
       },
       "ipadPoints": {
-        "x": 722,
-        "y": 707
+        "x": 723,
+        "y": 709
       },
       "nativePixels": {
-        "x": 1444,
-        "y": 1414
+        "x": 1447,
+        "y": 1419
       },
-      "radiusPt": 22,
+      "radiusPt": 20,
       "aimRangePt": 90
     },
     {
@@ -327,18 +327,18 @@
       "category": "item",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 65.4,
-        "y": 86.2
+        "x": 65.5,
+        "y": 86.5
       },
       "ipadPoints": {
-        "x": 772,
-        "y": 707
+        "x": 773,
+        "y": 709
       },
       "nativePixels": {
-        "x": 1543,
-        "y": 1414
+        "x": 1546,
+        "y": 1419
       },
-      "radiusPt": 22,
+      "radiusPt": 20,
       "aimRangePt": null
     },
     {
@@ -350,18 +350,18 @@
       "category": "item",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 69.5,
-        "y": 86.2
+        "x": 69.6,
+        "y": 86.5
       },
       "ipadPoints": {
-        "x": 820,
-        "y": 707
+        "x": 821,
+        "y": 709
       },
       "nativePixels": {
-        "x": 1640,
-        "y": 1414
+        "x": 1643,
+        "y": 1419
       },
-      "radiusPt": 22,
+      "radiusPt": 20,
       "aimRangePt": null
     },
     {
@@ -373,18 +373,18 @@
       "category": "item",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 61.2,
-        "y": 93.2
+        "x": 61.3,
+        "y": 93.1
       },
       "ipadPoints": {
-        "x": 722,
-        "y": 764
+        "x": 723,
+        "y": 763
       },
       "nativePixels": {
-        "x": 1444,
-        "y": 1528
+        "x": 1447,
+        "y": 1527
       },
-      "radiusPt": 22,
+      "radiusPt": 20,
       "aimRangePt": null
     },
     {
@@ -396,18 +396,18 @@
       "category": "item",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 65.4,
-        "y": 93.2
+        "x": 65.5,
+        "y": 93.1
       },
       "ipadPoints": {
-        "x": 772,
-        "y": 764
+        "x": 773,
+        "y": 763
       },
       "nativePixels": {
-        "x": 1543,
-        "y": 1528
+        "x": 1546,
+        "y": 1527
       },
-      "radiusPt": 22,
+      "radiusPt": 20,
       "aimRangePt": null
     },
     {
@@ -419,18 +419,18 @@
       "category": "item",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 69.5,
-        "y": 93.2
+        "x": 69.6,
+        "y": 93.1
       },
       "ipadPoints": {
-        "x": 820,
-        "y": 764
+        "x": 821,
+        "y": 763
       },
       "nativePixels": {
-        "x": 1640,
-        "y": 1528
+        "x": 1643,
+        "y": 1527
       },
-      "radiusPt": 22,
+      "radiusPt": 20,
       "aimRangePt": null
     },
     {
@@ -442,18 +442,18 @@
       "category": "item",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 73.2,
-        "y": 85.2
+        "x": 73.1,
+        "y": 85
       },
       "ipadPoints": {
-        "x": 864,
-        "y": 699
+        "x": 863,
+        "y": 697
       },
       "nativePixels": {
-        "x": 1728,
-        "y": 1397
+        "x": 1725,
+        "y": 1394
       },
-      "radiusPt": 18,
+      "radiusPt": 16,
       "aimRangePt": null
     },
     {
@@ -476,7 +476,7 @@
         "x": 2237,
         "y": 75
       },
-      "radiusPt": 26,
+      "radiusPt": 24,
       "aimRangePt": null
     },
     {
@@ -489,17 +489,17 @@
       "triggerMode": "tap",
       "normalizedPct": {
         "x": 89,
-        "y": 10
+        "y": 9.9
       },
       "ipadPoints": {
         "x": 1050,
-        "y": 82
+        "y": 81
       },
       "nativePixels": {
         "x": 2100,
-        "y": 164
+        "y": 162
       },
-      "radiusPt": 24,
+      "radiusPt": 22,
       "aimRangePt": null
     },
     {
@@ -512,7 +512,7 @@
       "triggerMode": "tap",
       "normalizedPct": {
         "x": 91.2,
-        "y": 17
+        "y": 16.9
       },
       "ipadPoints": {
         "x": 1076,
@@ -520,9 +520,9 @@
       },
       "nativePixels": {
         "x": 2152,
-        "y": 279
+        "y": 277
       },
-      "radiusPt": 24,
+      "radiusPt": 22,
       "aimRangePt": null
     },
     {
@@ -545,7 +545,7 @@
         "x": 392,
         "y": 54
       },
-      "radiusPt": 18,
+      "radiusPt": 16,
       "aimRangePt": null
     },
     {
@@ -557,18 +557,18 @@
       "category": "camera",
       "triggerMode": "tap",
       "normalizedPct": {
-        "x": 6.1,
-        "y": 24.5
+        "x": 6,
+        "y": 24.1
       },
       "ipadPoints": {
-        "x": 72,
-        "y": 201
+        "x": 71,
+        "y": 198
       },
       "nativePixels": {
-        "x": 144,
-        "y": 402
+        "x": 142,
+        "y": 395
       },
-      "radiusPt": 20,
+      "radiusPt": 18,
       "aimRangePt": null
     },
     {
@@ -581,17 +581,17 @@
       "triggerMode": "tap",
       "normalizedPct": {
         "x": 11,
-        "y": 24.5
+        "y": 24.1
       },
       "ipadPoints": {
         "x": 130,
-        "y": 201
+        "y": 198
       },
       "nativePixels": {
         "x": 260,
-        "y": 402
+        "y": 395
       },
-      "radiusPt": 20,
+      "radiusPt": 18,
       "aimRangePt": null
     }
   ]

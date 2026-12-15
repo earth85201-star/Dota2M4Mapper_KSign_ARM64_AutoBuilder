@@ -11,11 +11,11 @@
   "rightClickMoveEnabled": true,
   "rightClickContinuousHold": true,
   "safeDragAnchorX": 50,
-  "safeDragAnchorY": 46,
-  "safeDragRadiusPt": 160,
+  "safeDragAnchorY": 36,
+  "safeDragRadiusPt": 150,
   "minimapClickJump": true,
   "recenterKey": "F1",
   "recenterKeyCode": "F1",
-  "smoothingFactor": 0.78,
+  "smoothingFactor": 0.82,
   "refreshRateHz": 60
 }

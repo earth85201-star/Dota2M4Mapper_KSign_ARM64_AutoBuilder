@@ -16,11 +16,11 @@ import GameController
     private let edgeZonePt: CGFloat = 34
     private let panSpeed: CGFloat = 2.60
     private let curveMode: String = "smooth"
-    private let smoothingFactor: CGFloat = 0.78
+    private let smoothingFactor: CGFloat = 0.82
 
     private let safeAnchorXPct: CGFloat = 0.5000
-    private let safeAnchorYPct: CGFloat = 0.4600
-    private let maxDragRadiusPt: CGFloat = 160
+    private let safeAnchorYPct: CGFloat = 0.3600
+    private let maxDragRadiusPt: CGFloat = 150
     private let joyXPct: CGFloat = 0.1300
     private let joyYPct: CGFloat = 0.8320
     private let joystickRadiusPt: CGFloat = 76
@@ -28,8 +28,14 @@ import GameController
     public private(set) var currentVirtualCursor = CGPoint(x: 590, y: 410)
     private var activeScreenBounds = CGSize(width: 1180, height: 820)
     private var hasLiveCursor = false
+    private var lastHoverTime: CFTimeInterval = 0
+    private var edgeGraceUntil: CFTimeInterval = 0
+    private var lastStepTime: CFTimeInterval = 0
+    private var smoothedVel = CGPoint.zero
     private var activeDragOffset = CGPoint.zero
+    private var activePanFingerId: Int = 1
     private var isCameraPanning = false
+    private var isReanchoring = false
     private var isCameraGripHeld = false
     private var isRightClickMoveHeld = false
     private var displayLink: CADisplayLink?
@@ -133,17 +139,36 @@ import GameController
         guard let window = gesture.view else { return }
         activeScreenBounds = window.bounds.size
         let pt = gesture.location(in: window)
+        let now = CACurrentMediaTime()
+
         switch gesture.state {
         case .began, .changed:
-            currentVirtualCursor = pt
+            currentVirtualCursor = CGPoint(
+                x: min(max(0, pt.x), activeScreenBounds.width),
+                y: min(max(0, pt.y), activeScreenBounds.height)
+            )
             hasLiveCursor = true
+            lastHoverTime = now
+            edgeGraceUntil = 0
             if isRightClickMoveHeld && true && isEnabled {
                 updateRightClickJoystickVector()
             }
         case .ended, .cancelled:
-            hasLiveCursor = false
-            if isCameraPanning {
-                endCameraDrag()
+            // On iPadOS, pushing the mouse cursor hard into the bezel/Dock ends UIHover.
+            // If the cursor was already inside an edge zone, keep edge-panning cleanly instead of stalling!
+            let nearEdge =
+                currentVirtualCursor.x <= edgeZonePt + 14 ||
+                currentVirtualCursor.x >= activeScreenBounds.width - (edgeZonePt + 14) ||
+                currentVirtualCursor.y <= edgeZonePt + 14 ||
+                currentVirtualCursor.y >= activeScreenBounds.height - (edgeZonePt + 14)
+
+            if nearEdge && isEnabled {
+                edgeGraceUntil = now + 2.5
+            } else {
+                hasLiveCursor = false
+                if isCameraPanning {
+                    endCameraDrag()
+                }
             }
         default:
             break
@@ -151,7 +176,7 @@ import GameController
     }
 
     private func setupDisplayLoop() {
-        let link = CADisplayLink(target: self, selector: #selector(stepFrame))
+        let link = CADisplayLink(target: self, selector: #selector(stepFrame(_:)))
         if #available(iOS 15.0, *) {
             link.preferredFrameRateRange = CAFrameRateRange(
                 minimum: 60,
@@ -179,12 +204,18 @@ import GameController
                 self.injectCameraDragDelta(dx: CGFloat(deltaX) * sign, dy: CGFloat(-deltaY) * sign)
                 return
             }
-            self.hasLiveCursor = true
-            self.currentVirtualCursor.x = min(max(0, self.currentVirtualCursor.x + CGFloat(deltaX)), self.activeScreenBounds.width)
-            self.currentVirtualCursor.y = min(max(0, self.currentVirtualCursor.y - CGFloat(deltaY)), self.activeScreenBounds.height)
 
-            if self.isRightClickMoveHeld && true {
-                self.updateRightClickJoystickVector()
+            // Avoid fighting UIHoverGestureRecognizer (only integrate raw GCMouse deltas when Pointer Lock is active or hover is silent)
+            let now = CACurrentMediaTime()
+            if (now - self.lastHoverTime) > 0.06 {
+                self.hasLiveCursor = true
+                self.edgeGraceUntil = 0
+                self.currentVirtualCursor.x = min(max(0, self.currentVirtualCursor.x + CGFloat(deltaX)), self.activeScreenBounds.width)
+                self.currentVirtualCursor.y = min(max(0, self.currentVirtualCursor.y - CGFloat(deltaY)), self.activeScreenBounds.height)
+
+                if self.isRightClickMoveHeld && true {
+                    self.updateRightClickJoystickVector()
+                }
             }
         }
 
@@ -243,35 +274,68 @@ import GameController
         )
     }
 
-    @objc private func stepFrame() {
+    @objc private func stepFrame(_ link: CADisplayLink) {
+        let now = link.timestamp
+        let dt = lastStepTime > 0 ? min(max(CGFloat(now - lastStepTime), 1.0 / 120.0), 1.0 / 24.0) : (1.0 / 60.0)
+        lastStepTime = now
+
         guard isEnabled, true, hasLiveCursor, !isCameraGripHeld else { return }
+
+        if edgeGraceUntil > 0 && now > edgeGraceUntil {
+            hasLiveCursor = false
+            edgeGraceUntil = 0
+            if isCameraPanning {
+                endCameraDrag()
+                onPanDirectionChanged?("Edge Pan: พร้อมทำงาน (เลื่อนเมาส์แตะขอบจอ)")
+            }
+            return
+        }
 
         let w = activeScreenBounds.width
         let h = activeScreenBounds.height
-        var vx: CGFloat = 0
-        var vy: CGFloat = 0
+        var targetVx: CGFloat = 0
+        var targetVy: CGFloat = 0
 
         if currentVirtualCursor.x <= edgeZonePt {
-            vx = -normalizedEdgeIntensity(edgeZonePt - currentVirtualCursor.x)
+            targetVx = -normalizedEdgeIntensity(edgeZonePt - currentVirtualCursor.x)
         } else if currentVirtualCursor.x >= w - edgeZonePt {
-            vx = normalizedEdgeIntensity(currentVirtualCursor.x - (w - edgeZonePt))
+            targetVx = normalizedEdgeIntensity(currentVirtualCursor.x - (w - edgeZonePt))
         }
 
         if currentVirtualCursor.y <= edgeZonePt {
-            vy = -normalizedEdgeIntensity(edgeZonePt - currentVirtualCursor.y)
+            targetVy = -normalizedEdgeIntensity(edgeZonePt - currentVirtualCursor.y)
         } else if currentVirtualCursor.y >= h - edgeZonePt {
-            vy = normalizedEdgeIntensity(currentVirtualCursor.y - (h - edgeZonePt))
+            targetVy = normalizedEdgeIntensity(currentVirtualCursor.y - (h - edgeZonePt))
         }
 
-        if vx != 0 || vy != 0 {
+        // Normalize diagonal velocity so 45-degree corner pan feels identical to PC Dota 2
+        let mag = hypot(targetVx, targetVy)
+        if mag > 1.0 {
+            targetVx /= mag
+            targetVy /= mag
+        }
+
+        // Smooth PC camera inertia
+        let alpha = min(1.0, max(0.18, smoothingFactor * dt * 60.0))
+        smoothedVel.x += (targetVx - smoothedVel.x) * alpha
+        smoothedVel.y += (targetVy - smoothedVel.y) * alpha
+        if abs(smoothedVel.x) < 0.01 && targetVx == 0 { smoothedVel.x = 0 }
+        if abs(smoothedVel.y) < 0.01 && targetVy == 0 { smoothedVel.y = 0 }
+
+        if smoothedVel.x != 0 || smoothedVel.y != 0 {
+            if isReanchoring { return }
             if !isCameraPanning {
                 beginCameraDrag()
             }
-            let dirX = vx < 0 ? "ซ้าย" : (vx > 0 ? "ขวา" : "")
-            let dirY = vy < 0 ? "บน" : (vy > 0 ? "ล่าง" : "")
-            onPanDirectionChanged?("Edge Pan กำลังเลื่อนแผนที่ -> \(dirY)\(dirX)")
-            let stepX = -vx * panSpeed * 4.5
-            let stepY = -vy * panSpeed * 4.5
+            let dirX = targetVx < 0 ? "ซ้าย" : (targetVx > 0 ? "ขวา" : "")
+            let dirY = targetVy < 0 ? "บน" : (targetVy > 0 ? "ล่าง" : "")
+            if !dirX.isEmpty || !dirY.isEmpty {
+                onPanDirectionChanged?("Edge Pan กำลังเลื่อนแผนที่ -> \(dirY)\(dirX)")
+            }
+            // Drag opposite to look direction (natural touchscreen map pull)
+            let ptsPerSec = panSpeed * 185.0
+            let stepX = -smoothedVel.x * ptsPerSec * dt
+            let stepY = -smoothedVel.y * ptsPerSec * dt
             injectCameraDragDelta(dx: stepX, dy: stepY)
         } else if isCameraPanning {
             endCameraDrag()
@@ -292,30 +356,59 @@ import GameController
         isCameraPanning = true
         activeDragOffset = .zero
         let anchor = currentSafeAnchor()
-        touchBridge?.beginTouch(fingerId: 1, x: Double(anchor.x), y: Double(anchor.y))
+        touchBridge?.beginTouch(fingerId: activePanFingerId, x: Double(anchor.x), y: Double(anchor.y))
     }
 
     private func injectCameraDragDelta(dx: CGFloat, dy: CGFloat) {
-        activeDragOffset.x += dx * smoothingFactor
-        activeDragOffset.y += dy * smoothingFactor
+        if isReanchoring { return }
+        activeDragOffset.x += dx
+        activeDragOffset.y += dy
 
+        let out = outputBoundsSize()
         let anchor = currentSafeAnchor()
+        let proposedX = anchor.x + activeDragOffset.x
+        let proposedY = anchor.y + activeDragOffset.y
+
+        // Keep virtual camera finger strictly inside open battlefield (never hit Minimap/Shop/Skills/Joystick)
+        let outOfSafeBox =
+            proposedX < out.width * 0.24 ||
+            proposedX > out.width * 0.74 ||
+            proposedY < out.height * 0.16 ||
+            proposedY > out.height * 0.66
         let dist = hypot(activeDragOffset.x, activeDragOffset.y)
-        if dist >= maxDragRadiusPt {
-            touchBridge?.endTouch(fingerId: 1)
+
+        if dist >= maxDragRadiusPt || outOfSafeBox {
+            // Clean 24ms lift-and-reanchor with alternating fingerId so UIKit/Unity never snaps camera back
+            let finishedFinger = activePanFingerId
+            touchBridge?.endTouch(fingerId: finishedFinger)
             activeDragOffset = .zero
-            touchBridge?.beginTouch(fingerId: 1, x: Double(anchor.x), y: Double(anchor.y))
+            isReanchoring = true
+            activePanFingerId = (finishedFinger == 1) ? 9 : 1
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(24)) { [weak self] in
+                guard let self = self else { return }
+                self.isReanchoring = false
+                if self.isCameraPanning && self.isEnabled {
+                    let nextAnchor = self.currentSafeAnchor()
+                    self.touchBridge?.beginTouch(
+                        fingerId: self.activePanFingerId,
+                        x: Double(nextAnchor.x),
+                        y: Double(nextAnchor.y)
+                    )
+                }
+            }
             return
         }
-        let targetX = Double(anchor.x + activeDragOffset.x)
-        let targetY = Double(anchor.y + activeDragOffset.y)
-        touchBridge?.moveTouch(fingerId: 1, x: targetX, y: targetY)
+
+        touchBridge?.moveTouch(fingerId: activePanFingerId, x: Double(proposedX), y: Double(proposedY))
     }
 
     private func endCameraDrag() {
         isCameraPanning = false
+        isReanchoring = false
+        smoothedVel = .zero
         activeDragOffset = .zero
-        touchBridge?.endTouch(fingerId: 1)
+        touchBridge?.endTouch(fingerId: activePanFingerId)
     }
 
     private func beginRightClickJoystick() {
