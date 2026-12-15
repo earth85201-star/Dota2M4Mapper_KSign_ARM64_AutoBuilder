@@ -1,5 +1,5 @@
 // Dota2M4App.swift
-// Standalone Companion App for iPad Air 11" (M4) (2360x1640 px / 1180x820 pt)
+// Crash-Safe Standalone Companion App for iPad Air 11" (M4) (2360x1640 px / 1180x820 pt)
 // Supports Slide Over / Stage Manager alongside Dota 2 Mobile + KSign Safe Installation
 
 import SwiftUI
@@ -17,54 +17,100 @@ struct Dota2M4App: App {
     }
 }
 
-final class PointerLockViewController: UIViewController {
+final class CompanionRuntime: ObservableObject {
     let edgePan = EdgePanController()
     let keymap = KeymapEngine()
-    let bleRelay = BLETouchRelay()
-    var onStatusUpdate: ((String) -> Void)?
+    let touchBridge = Dota2M4TouchBridge()
+    private var bleRelay: BLETouchRelay?
 
-    override var prefersPointerLocked: Bool {
-        return true
-    }
+    @Published var statusText = "พร้อมใช้งาน (กดปุ่มด้านล่างหากต้องการเชื่อมต่อ BLE Bridge)"
+    @Published var mouseConnected = false
+    @Published var kbConnected = false
+    @Published var lastInputLog = "ยังไม่มีอินพุต — ลองต่อเมาส์หรือคีย์บอร์ด"
+    @Published var engineStarted = false
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .clear
-        edgePan.touchBridge = bleRelay
-        keymap.touchBridge = bleRelay
+    func startInputEngineIfNeeded() {
+        guard !engineStarted else { return }
+        engineStarted = true
+
+        edgePan.touchBridge = touchBridge
+        keymap.touchBridge = touchBridge
         keymap.virtualCursorProvider = { [weak self] in
             self?.edgePan.currentVirtualCursor ?? CGPoint(x: 590, y: 410)
         }
-        bleRelay.onStateChange = { [weak self] msg in
-            self?.onStatusUpdate?(msg)
-        }
-        bleRelay.startScanning()
+
+        mouseConnected = GCMouse.current != nil
+        kbConnected = GCKeyboard.coalesced != nil
+
         edgePan.startListening()
         keymap.startKeyboardCapture()
-        setNeedsUpdateOfPrefersPointerLocked()
+
+        NotificationCenter.default.addObserver(
+            forName: Notification.Name("Dota2M4TouchBegan"),
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            if let x = note.userInfo?["x"] as? CGFloat,
+               let y = note.userInfo?["y"] as? CGFloat {
+                self?.lastInputLog = "Touch -> \(Int(x))pt, \(Int(y))pt"
+            }
+        }
+    }
+
+    // Opt-in CoreBluetooth scan (never runs automatically on launch to avoid TCC crash)
+    func startBleBridgeScan() {
+        let relay = BLETouchRelay()
+        relay.onStateChange = { [weak self] msg in
+            DispatchQueue.main.async {
+                self?.statusText = msg
+            }
+        }
+        self.bleRelay = relay
+        edgePan.touchBridge = relay
+        keymap.touchBridge = relay
+        relay.startScanning()
     }
 }
 
-struct CompanionEngineHost: UIViewControllerRepresentable {
-    @Binding var bleStatus: String
-
-    func makeUIViewController(context: Context) -> PointerLockViewController {
-        let vc = PointerLockViewController()
-        vc.onStatusUpdate = { text in
-            DispatchQueue.main.async {
-                bleStatus = text
+final class PointerLockController: UIViewController {
+    var lockEnabled: Bool = false {
+        didSet {
+            if isViewLoaded && view.window != nil {
+                setNeedsUpdateOfPrefersPointerLocked()
             }
         }
+    }
+
+    override var prefersPointerLocked: Bool {
+        return lockEnabled
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if lockEnabled {
+            setNeedsUpdateOfPrefersPointerLocked()
+        }
+    }
+}
+
+struct PointerLockRepresentable: UIViewControllerRepresentable {
+    var lockEnabled: Bool
+
+    func makeUIViewController(context: Context) -> PointerLockController {
+        let vc = PointerLockController()
+        vc.view.backgroundColor = .clear
+        vc.lockEnabled = lockEnabled
         return vc
     }
 
-    func updateUIViewController(_ uiViewController: PointerLockViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: PointerLockController, context: Context) {
+        uiViewController.lockEnabled = lockEnabled
+    }
 }
 
 struct CompanionDashboardView: View {
-    @State private var bleStatus = "กำลังค้นหา BLE HID Bridge (ESP32-S3)..."
-    @State private var mouseConnected = GCMouse.current != nil
-    @State private var kbConnected = GCKeyboard.coalesced != nil
+    @StateObject private var runtime = CompanionRuntime()
+    @State private var pointerLockEnabled = false
     @State private var roshanSeconds = 0
     @State private var timerActive = false
 
@@ -80,7 +126,9 @@ struct CompanionDashboardView: View {
         ("S", "หยุดแอนิเมชัน (Stop)"),
         ("Space", "ล็อกเป้าฮีโร่ (Heroes)"),
         ("T", "วาร์ป TP Scroll"),
-        ("1", "ไอเทมช่อง 1")
+        ("1", "ไอเทมช่อง 1"),
+        ("2", "ไอเทมช่อง 2"),
+        ("3", "ไอเทมช่อง 3")
     ]
 
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -88,40 +136,66 @@ struct CompanionDashboardView: View {
     var body: some View {
         ZStack {
             Color(red: 0.043, green: 0.051, blue: 0.067).ignoresSafeArea()
-            CompanionEngineHost(bleStatus: $bleStatus)
+            PointerLockRepresentable(lockEnabled: pointerLockEnabled)
                 .frame(width: 1, height: 1)
-                .opacity(0.01)
+                .allowsHitTesting(false)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Dota2 M4 Companion")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: 22, weight: .bold))
                             .foregroundColor(.white)
-                        Text("iPad Air 11\" (M4) · 1180×820 pt · Slide Over Ready")
+                        Text("iPad Air 11\" (M4) · 2360×1640 px · Slide Over Ready")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundColor(Color.white.opacity(0.6))
                     }
 
-                    // Hardware & BLE Status
-                    VStack(alignment: .leading, spacing: 8) {
+                    // Hardware & Live Input Status
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text(mouseConnected ? "Mouse: เชื่อมต่อแล้ว" : "Mouse: รอเชื่อมต่อ")
+                            Text(runtime.mouseConnected ? "Mouse: เชื่อมต่อแล้ว" : "Mouse: รอเชื่อมต่อ")
                             Spacer()
-                            Text(kbConnected ? "Keyboard: เชื่อมต่อแล้ว" : "Keyboard: รอเชื่อมต่อ")
+                            Text(runtime.kbConnected ? "Keyboard: เชื่อมต่อแล้ว" : "Keyboard: รอเชื่อมต่อ")
                         }
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(Color(red: 0.898, green: 0.325, blue: 0.271))
 
-                        Text(bleStatus)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(Color.white.opacity(0.75))
+                        Text(runtime.lastInputLog)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(.white)
+
+                        Text(runtime.statusText)
+                            .font(.system(size: 11))
+                            .foregroundColor(Color.white.opacity(0.7))
+
+                        HStack(spacing: 10) {
+                            Button(pointerLockEnabled ? "ปิด Pointer Lock" : "เปิด Pointer Lock") {
+                                pointerLockEnabled.toggle()
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(pointerLockEnabled ? Color(red: 0.851, green: 0.267, blue: 0.212) : Color.white.opacity(0.12))
+                            .foregroundColor(.white)
+                            .cornerRadius(8)
+
+                            Button("เชื่อมต่อ BLE Bridge") {
+                                runtime.startBleBridgeScan()
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color.white.opacity(0.12))
+                            .foregroundColor(.white)
+                            .cornerRadius(8)
+                        }
                     }
-                    .padding(12)
+                    .padding(14)
                     .background(Color(red: 0.071, green: 0.082, blue: 0.110))
                     .cornerRadius(10)
 
-                    // Quick Roshan Timer (8-11 min) for Slide Over companion use
+                    // Quick Roshan Timer (8-11 min)
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Roshan Timer (8:00 - 11:00)")
@@ -148,7 +222,7 @@ struct CompanionDashboardView: View {
                         .foregroundColor(.white)
                         .cornerRadius(8)
                     }
-                    .padding(12)
+                    .padding(14)
                     .background(Color(red: 0.071, green: 0.082, blue: 0.110))
                     .cornerRadius(10)
 
@@ -175,21 +249,30 @@ struct CompanionDashboardView: View {
                             Divider().background(Color.white.opacity(0.08))
                         }
                     }
-                    .padding(12)
+                    .padding(14)
                     .background(Color(red: 0.071, green: 0.082, blue: 0.110))
                     .cornerRadius(10)
                 }
                 .padding(16)
             }
         }
+        .onAppear {
+            runtime.startInputEngineIfNeeded()
+        }
         .onReceive(timer) { _ in
             if timerActive { roshanSeconds += 1 }
         }
         .onReceive(NotificationCenter.default.publisher(for: .GCMouseDidConnect)) { _ in
-            mouseConnected = true
+            runtime.mouseConnected = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .GCMouseDidDisconnect)) { _ in
+            runtime.mouseConnected = GCMouse.current != nil
         }
         .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in
-            kbConnected = true
+            runtime.kbConnected = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidDisconnect)) { _ in
+            runtime.kbConnected = GCKeyboard.coalesced != nil
         }
     }
 }
