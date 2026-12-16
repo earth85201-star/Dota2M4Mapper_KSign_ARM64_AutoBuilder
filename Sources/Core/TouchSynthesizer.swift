@@ -50,9 +50,9 @@ private func dota2m4_touch_end(_ fingerId: Int)
 
     @objc(quickcastTouch:fromX:fromY:toX:toY:) public func quickcastDrag(fingerId: Int, fromX: Double, fromY: Double, toX: Double, toY: Double) {
         beginTouch(fingerId: fingerId, x: fromX, y: fromY)
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(18)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(26)) { [weak self] in
             self?.moveTouch(fingerId: fingerId, x: toX, y: toY)
-            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(26)) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(36)) { [weak self] in
                 self?.endTouch(fingerId: fingerId)
             }
         }
@@ -86,7 +86,26 @@ public final class Dota2M4DylibRuntime: NSObject {
             self?.edgePan.currentVirtualCursor ?? CGPoint(x: 590, y: 410)
         }
         keymap.isEnabledProvider = { [weak self] in
-            self?.edgePan.isEnabled ?? true
+            self?.edgePan.isGameplayInputActive ?? true
+        }
+        keymap.onRecenterCamera = { [weak self] in
+            self?.edgePan.recenterCameraOnHero()
+        }
+
+        edgePan.joystickCenterPctProvider = { [weak self] in
+            self?.keymap.joystickCenterPct() ?? CGPoint(x: 0.130, y: 0.832)
+        }
+        edgePan.bindingsProvider = { [weak self] in
+            self?.keymap.bindings ?? []
+        }
+        edgePan.onBindingMoved = { [weak self] id, xPct, yPct in
+            self?.keymap.updateBinding(id: id, xPct: xPct, yPct: yPct)
+        }
+        edgePan.onSaveBindings = { [weak self] in
+            self?.keymap.saveOffsets()
+        }
+        edgePan.onResetBindings = { [weak self] in
+            self?.keymap.resetOffsets()
         }
         edgePan.onMouseAuxButton = { [weak self] hid, pressed in
             self?.keymap.dispatch(hidUsage: hid, pressed: pressed)
@@ -94,6 +113,6 @@ public final class Dota2M4DylibRuntime: NSObject {
 
         edgePan.startListening()
         keymap.startKeyboardCapture()
-        NSLog("[Dota2M4Mapper] Runtime active: UIHover EdgePan + HID KeymapEngine + UIKit Touch Injector")
+        NSLog("[Dota2M4Mapper] Runtime active: Minimap EdgePan + Live HUD Calibrator + UIKit Touch Injector")
     }
 }

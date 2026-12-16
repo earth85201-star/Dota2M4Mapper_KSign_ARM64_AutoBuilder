@@ -1,10 +1,12 @@
 // RealTouchBridge.m
 // Genuine In-Process UIKit UITouch + UIEvent Synthesizer for KSign Injected Dylib
-// Routes real multi-touch events directly into Dota 2 Mobile's UIWindow / Unity / Metal view!
+// Routes real multi-touch events directly into Dota 2 Mobile's normal-level UIWindow / Unity / Metal view!
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/message.h>
+
+static const NSInteger kDota2M4OverlayTag = 994200;
 
 @interface Dota2M4RealTouchBridge : NSObject
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, UITouch *> *activeTouches;
@@ -34,6 +36,24 @@
 }
 
 - (UIWindow *)activeKeyWindow {
+    UIWindow *bestWindow = nil;
+    CGFloat bestArea = -1.0;
+
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *ws = (UIWindowScene *)scene;
+        for (UIWindow *w in ws.windows) {
+            if (w.isHidden || w.alpha < 0.01) continue;
+            if (w.windowLevel != UIWindowLevelNormal) continue;
+            CGFloat area = w.bounds.size.width * w.bounds.size.height;
+            if (area > bestArea || (area == bestArea && w.isKeyWindow)) {
+                bestArea = area;
+                bestWindow = w;
+            }
+        }
+    }
+    if (bestWindow) return bestWindow;
+
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if ([scene isKindOfClass:[UIWindowScene class]]) {
             UIWindowScene *ws = (UIWindowScene *)scene;
@@ -44,6 +64,29 @@
         }
     }
     return nil;
+}
+
+- (UIView *)gameHitViewInWindow:(UIWindow *)window atPoint:(CGPoint)pt {
+    NSMutableArray<UIView *> *pausedOverlays = [NSMutableArray array];
+    for (UIView *sub in window.subviews) {
+        if (sub.tag == kDota2M4OverlayTag && sub.userInteractionEnabled) {
+            sub.userInteractionEnabled = NO;
+            [pausedOverlays addObject:sub];
+        }
+    }
+    UIView *hitView = [window hitTest:pt withEvent:nil] ?: window;
+    for (UIView *sub in pausedOverlays) {
+        sub.userInteractionEnabled = YES;
+    }
+    return hitView;
+}
+
+- (void)runOnMain:(dispatch_block_t)block {
+    if ([NSThread isMainThread]) {
+        block();
+    } else {
+        dispatch_async(dispatch_get_main_queue(), block);
+    }
 }
 
 - (void)markOtherTouchesStationaryExcept:(NSInteger)fingerId timestamp:(NSTimeInterval)now {
@@ -85,12 +128,12 @@
 }
 
 - (void)beginTouch:(NSInteger)fingerId x:(double)x y:(double)y {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    [self runOnMain:^{
         UIWindow *window = [self activeKeyWindow];
         if (!window) return;
 
         CGPoint pt = CGPointMake((CGFloat)x, (CGFloat)y);
-        UIView *hitView = [window hitTest:pt withEvent:nil] ?: window;
+        UIView *hitView = [self gameHitViewInWindow:window atPoint:pt];
 
         UITouch *touch = [[UITouch alloc] init];
         NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
@@ -105,6 +148,7 @@
         SEL setTime = sel_registerName("setTimestamp:");
         SEL setLoc = sel_registerName("_setLocationInWindow:resetPrevious:");
         SEL setFirst = sel_registerName("_setIsFirstTouchForView:");
+        SEL setRadius = sel_registerName("setMajorRadius:");
 
         if ([touch respondsToSelector:setWin]) ((void (*)(id, SEL, id))objc_msgSend)(touch, setWin, window);
         if ([touch respondsToSelector:setView]) ((void (*)(id, SEL, id))objc_msgSend)(touch, setView, hitView);
@@ -114,14 +158,15 @@
         if ([touch respondsToSelector:setTime]) ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, setTime, now);
         if ([touch respondsToSelector:setLoc]) ((void (*)(id, SEL, CGPoint, BOOL))objc_msgSend)(touch, setLoc, pt, YES);
         if ([touch respondsToSelector:setFirst]) ((void (*)(id, SEL, BOOL))objc_msgSend)(touch, setFirst, YES);
+        if ([touch respondsToSelector:setRadius]) ((void (*)(id, SEL, CGFloat))objc_msgSend)(touch, setRadius, 12.0);
 
         self.activeTouches[@(fingerId)] = touch;
         [self dispatchTouchesEvent];
-    });
+    }];
 }
 
 - (void)moveTouch:(NSInteger)fingerId x:(double)x y:(double)y {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    [self runOnMain:^{
         UITouch *touch = self.activeTouches[@(fingerId)];
         if (!touch) {
             [self beginTouch:fingerId x:x y:y];
@@ -141,11 +186,11 @@
         if ([touch respondsToSelector:setLoc]) ((void (*)(id, SEL, CGPoint, BOOL))objc_msgSend)(touch, setLoc, pt, NO);
 
         [self dispatchTouchesEvent];
-    });
+    }];
 }
 
 - (void)endTouch:(NSInteger)fingerId {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    [self runOnMain:^{
         UITouch *touch = self.activeTouches[@(fingerId)];
         if (!touch) return;
 
@@ -160,7 +205,7 @@
 
         [self dispatchTouchesEvent];
         [self.activeTouches removeObjectForKey:@(fingerId)];
-    });
+    }];
 }
 
 @end

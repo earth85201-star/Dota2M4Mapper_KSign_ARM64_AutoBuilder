@@ -2,7 +2,7 @@
   "schemaVersion": "1.1.0",
   "profileId": "dota-pc-qwer",
   "profileName": "Dota 2 PC Standard (QWER)",
-  "exportedAt": "2026-12-15T19:07:40.578Z",
+  "exportedAt": "2026-12-16T10:24:48.938Z",
   "deviceTarget": {
     "model": "iPad Air 11\" (M4)",
     "logicalPoints": {
@@ -28,9 +28,9 @@
     "hideSystemCursor": true,
     "rightClickMoveEnabled": true,
     "rightClickContinuousHold": true,
-    "safeDragAnchorX": 50,
+    "safeDragAnchorX": 72,
     "safeDragAnchorY": 36,
-    "safeDragRadiusPt": 150,
+    "safeDragRadiusPt": 110,
     "minimapClickJump": true,
     "recenterKey": "F1",
     "recenterKeyCode": "F1",
