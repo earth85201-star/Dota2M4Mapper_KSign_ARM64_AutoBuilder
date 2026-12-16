@@ -88,8 +88,27 @@ public final class Dota2M4DylibRuntime: NSObject {
         keymap.isEnabledProvider = { [weak self] in
             self?.edgePan.isGameplayInputActive ?? true
         }
+        keymap.cancelZonePctProvider = { [weak self] in
+            self?.edgePan.cancelZonePct ?? CGPoint(x: 0.910, y: 0.310)
+        }
         keymap.onRecenterCamera = { [weak self] in
             self?.edgePan.recenterCameraOnHero()
+        }
+        keymap.onAimStateChanged = { [weak self] activeBinding in
+            self?.edgePan.setAimingUI(activeBinding: activeBinding)
+        }
+
+        edgePan.isAimingProvider = { [weak self] in
+            self?.keymap.activeAimBinding != nil
+        }
+        edgePan.onAimCursorMoved = { [weak self] pt in
+            self?.keymap.updateAimCursor(pt)
+        }
+        edgePan.onAimLeftClickConfirm = { [weak self] pt in
+            self?.keymap.confirmAimCast(at: pt)
+        }
+        edgePan.onAimCancel = { [weak self] in
+            self?.keymap.cancelAimCast()
         }
 
         edgePan.joystickCenterPctProvider = { [weak self] in
@@ -101,11 +120,26 @@ public final class Dota2M4DylibRuntime: NSObject {
         edgePan.onBindingMoved = { [weak self] id, xPct, yPct in
             self?.keymap.updateBinding(id: id, xPct: xPct, yPct: yPct)
         }
+        edgePan.onAddBinding = { [weak self] hid, name, mode, range in
+            self?.keymap.addCustomBinding(hidUsage: hid, keyName: name, mode: mode, aimRangePt: range)
+        }
+        edgePan.onUpdateBindingMeta = { [weak self] id, hid, name, mode, range in
+            self?.keymap.updateBindingMeta(id: id, hidUsage: hid, keyName: name, mode: mode, aimRangePt: range)
+        }
+        edgePan.onDeleteBinding = { [weak self] id in
+            self?.keymap.deleteBinding(id: id)
+        }
         edgePan.onSaveBindings = { [weak self] in
-            self?.keymap.saveOffsets()
+            self?.keymap.saveBindings()
         }
         edgePan.onResetBindings = { [weak self] in
-            self?.keymap.resetOffsets()
+            self?.keymap.resetBindings()
+        }
+        edgePan.onRequestKeyCapture = { [weak self] cb in
+            self?.keymap.beginKeyCapture(cb)
+        }
+        edgePan.onCancelKeyCapture = { [weak self] in
+            self?.keymap.cancelKeyCapture()
         }
         edgePan.onMouseAuxButton = { [weak self] hid, pressed in
             self?.keymap.dispatch(hidUsage: hid, pressed: pressed)
@@ -113,6 +147,6 @@ public final class Dota2M4DylibRuntime: NSObject {
 
         edgePan.startListening()
         keymap.startKeyboardCapture()
-        NSLog("[Dota2M4Mapper] Runtime active: Minimap EdgePan + Live HUD Calibrator + UIKit Touch Injector")
+        NSLog("[Dota2M4Mapper] Runtime active: Minimap EdgePan + Speed Slider + PC Aim-Cast + Live Key Editor")
     }
 }
