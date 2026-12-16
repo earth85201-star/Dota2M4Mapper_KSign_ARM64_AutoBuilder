@@ -30,6 +30,11 @@ targets:
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "105"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: CoreImage.framework
+      - sdk: GameController.framework
+      - sdk: Security.framework
 
   Dota2M4KeyMapperDylib:
     type: library.dynamic
@@ -38,6 +43,11 @@ targets:
     sources:
       - path: Sources/Core
       - path: Sources/Dylib
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: CoreImage.framework
+      - sdk: GameController.framework
+      - sdk: Security.framework
     settings:
       base:
         IPHONEOS_DEPLOYMENT_TARGET: "15.0"

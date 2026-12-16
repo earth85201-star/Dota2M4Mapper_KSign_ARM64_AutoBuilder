@@ -1,6 +1,6 @@
 // EdgePanController.swift
 // PC-Grade Mouse Edge Panning (Minimap Pan + Strict Right-Half Drag), 1-Click Walk-to-Point,
-// Anti-Minimap-Ping Guard, Live Speed Controls, PC Aim-Cast, and In-Game Google Authenticator QR + 2FA Gate
+// Anti-Minimap-Ping Guard, Live Speed Controls, PC Aim-Cast, Resizable Buttons, and In-Game Google Authenticator QR + 2FA Gate
 // Universal iPhone & iPad Auto-Scaler (iOS 15.0+)
 
 import UIKit
@@ -45,18 +45,36 @@ public final class TOTPAuthManager {
         return "otpauth://totp/\(encIssuer):\(encAcct)?secret=\(secretBase32)&issuer=\(encIssuer)&algorithm=SHA1&digits=6&period=30"
     }
 
-    public func generateQRCodeImage(pixelSize: CGFloat = 320) -> UIImage? {
+    public func generateQRCodeImage(pixelSize: CGFloat = 360) -> UIImage? {
         guard let data = otpauthURLString.data(using: .utf8),
-              let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
-        filter.setValue(data, forKey: "inputMessage")
-        filter.setValue("M", forKey: "inputCorrectionLevel")
-        guard let output = filter.outputImage else { return nil }
-        let scaleX = max(1, floor(pixelSize / max(1, output.extent.width)))
-        let scaleY = max(1, floor(pixelSize / max(1, output.extent.height)))
-        let scaled = output.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
-        let context = CIContext(options: nil)
-        guard let cgImg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
-        return UIImage(cgImage: cgImg)
+              let qrFilter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        qrFilter.setValue(data, forKey: "inputMessage")
+        qrFilter.setValue("M", forKey: "inputCorrectionLevel")
+        guard var output = qrFilter.outputImage else { return nil }
+
+        // Force pure black-on-white contrast so QR is razor sharp on every iOS device & display mode
+        if let colorFilter = CIFilter(name: "CIFalseColor") {
+            colorFilter.setValue(output, forKey: "inputImage")
+            colorFilter.setValue(CIColor(red: 0, green: 0, blue: 0, alpha: 1), forKey: "inputColor0")
+            colorFilter.setValue(CIColor(red: 1, green: 1, blue: 1, alpha: 1), forKey: "inputColor1")
+            if let colored = colorFilter.outputImage {
+                output = colored
+            }
+        }
+
+        let context = CIContext(options: [.useSoftwareRenderer: false])
+        guard let baseCG = context.createCGImage(output, from: output.extent) else { return nil }
+        let targetSide = max(160, pixelSize)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: targetSide, height: targetSide), format: format)
+        return renderer.image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: targetSide, height: targetSide))
+            ctx.cgContext.interpolationQuality = .none
+            ctx.cgContext.draw(baseCG, in: CGRect(x: 0, y: 0, width: targetSide, height: targetSide))
+        }
     }
 
     private init() {
@@ -77,7 +95,24 @@ public final class TOTPAuthManager {
     }
 
     private func storageKey() -> String {
-        return "Dota2M4_TOTP_Unlocked_v1_\(secretFingerprint())"
+        // v2 key ensures fresh in-game QR scan + 2FA activation appears on updated dylib installs
+        return "Dota2M4_TOTP_Unlocked_v2_\(secretFingerprint())"
+    }
+
+    public func resetUnlock() {
+        let key = storageKey()
+        UserDefaults.standard.removeObject(forKey: key)
+        let baseQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.dota2m4.totp.unlock",
+            kSecAttrAccount as String: key
+        ]
+        SecItemDelete(baseQuery as CFDictionary)
+        failedAttempts = 0
+        lockoutUntil = 0
+        if isRequired && !secretBase32.isEmpty {
+            isUnlocked = false
+        }
     }
 
     private func loadUnlockFlag() -> Bool {
@@ -522,6 +557,8 @@ public struct AdaptiveScreenMetrics {
     private var authStatusLabel: UILabel?
     private var authCodeBuffer: String = ""
     private var authShowQRStep: Bool = true
+    private var userDismissedAuthModal: Bool = false
+    private var lastOverlayZCheckTime: CFTimeInterval = 0
 
     private var editOverlayView: UIView?
     private var keyModalView: UIView?
@@ -698,9 +735,9 @@ public struct AdaptiveScreenMetrics {
             y: min(max(0, currentVirtualCursor.y), metrics.bounds.height)
         )
         if showFloatingToggle {
-            let wasAuthOpen = (authModalView != nil)
+            let shouldShowAuth = (authModalView != nil) || !userDismissedAuthModal
             let wasSpeedOpen = (speedPanelView != nil)
-            installFloatingToolbar(in: window, autoShowAuthModal: wasAuthOpen)
+            installFloatingToolbar(in: window, autoShowAuthModal: shouldShowAuth)
             if wasSpeedOpen && TOTPAuthManager.shared.isUnlocked {
                 speedPanelView?.removeFromSuperview()
                 speedPanelView = nil
@@ -885,6 +922,7 @@ public struct AdaptiveScreenMetrics {
     }
 
     @objc private func openAuthModalFromToolbar() {
+        userDismissedAuthModal = false
         guard let window = attachedWindow ?? EdgePanController.findGameWindow() else { return }
         showAuthLockModal(in: window)
     }
@@ -1461,6 +1499,7 @@ public struct AdaptiveScreenMetrics {
     }
 
     @objc private func hideAuthModalTemporarily() {
+        userDismissedAuthModal = true
         authModalView?.removeFromSuperview()
         authModalView = nil
     }
@@ -1568,7 +1607,7 @@ public struct AdaptiveScreenMetrics {
         let metrics = AdaptiveScreenMetrics.current(for: window, useReferenceSpace: false)
         let safe = metrics.safeRect
         let pw = min(296, max(240, safe.width - 16))
-        let ph: CGFloat = 178
+        let ph: CGFloat = TOTPAuthManager.shared.isRequired ? 214 : 178
         let topY = min(max(36, safe.minY + 32), max(36, safe.maxY - ph - 6))
         let panel = UIView(frame: CGRect(x: safe.minX + (safe.width - pw) * 0.5, y: topY, width: pw, height: ph))
         panel.tag = EdgePanController.overlayTag
@@ -1636,8 +1675,35 @@ public struct AdaptiveScreenMetrics {
         panel.addSubview(wSlider)
         self.walkSpeedSlider = wSlider
 
+        if TOTPAuthManager.shared.isRequired {
+            let qrLockBtn = makeBarButton(
+                frame: CGRect(x: 12, y: 176, width: pw - 24, height: 28),
+                title: "🔒 แสดง QR / ล็อก 2FA ใหม่",
+                bg: UIColor(red: 0.78, green: 0.46, blue: 0.08, alpha: 0.96)
+            )
+            qrLockBtn.addTarget(self, action: #selector(reopenQRAndLock2FA), for: .touchUpInside)
+            panel.addSubview(qrLockBtn)
+        }
+
         window.addSubview(panel)
         self.speedPanelView = panel
+    }
+
+    @objc private func reopenQRAndLock2FA() {
+        speedPanelView?.removeFromSuperview()
+        speedPanelView = nil
+        onAimCancel?()
+        stopAutoWalk()
+        recenterCameraOnHero()
+        if isEditMode {
+            toggleEditMode()
+        }
+        TOTPAuthManager.shared.resetUnlock()
+        userDismissedAuthModal = false
+        authShowQRStep = true
+        if let win = attachedWindow ?? EdgePanController.findGameWindow() {
+            installFloatingToolbar(in: win, autoShowAuthModal: true)
+        }
     }
 
     private func applyPanSpeed(_ value: CGFloat) {
@@ -2753,11 +2819,41 @@ public struct AdaptiveScreenMetrics {
         let dt = lastStepTime > 0 ? min(max(CGFloat(now - lastStepTime), 1.0 / 120.0), 1.0 / 24.0) : (1.0 / 60.0)
         lastStepTime = now
 
-        // Auto-detect orientation changes, Stage Manager, Split View, or External Display resizes!
-        if let win = attachedWindow ?? EdgePanController.findGameWindow() {
+        // Auto-detect orientation changes, Stage Manager, Split View, Unity window swaps, or overlays buried behind Unity views!
+        if let win = EdgePanController.findGameWindow() ?? attachedWindow {
             let liveMetrics = AdaptiveScreenMetrics.current(for: win, useReferenceSpace: false)
-            if liveMetrics.layoutSignature != lastLayoutSignature {
+            if attachedWindow !== win || liveMetrics.layoutSignature != lastLayoutSignature {
                 relayoutOverlaysForCurrentWindow()
+            } else if showFloatingToggle && (now - lastOverlayZCheckTime) >= 0.45 {
+                lastOverlayZCheckTime = now
+                if !TOTPAuthManager.shared.isUnlocked {
+                    if toolbarContainer?.superview !== win {
+                        installFloatingToolbar(in: win, autoShowAuthModal: !userDismissedAuthModal)
+                    } else if let tb = toolbarContainer {
+                        win.bringSubviewToFront(tb)
+                    }
+                    if let modal = authModalView {
+                        if modal.superview !== win {
+                            showAuthLockModal(in: win, preserveCode: true)
+                        } else {
+                            win.bringSubviewToFront(modal)
+                        }
+                    } else if !userDismissedAuthModal {
+                        showAuthLockModal(in: win)
+                    }
+                } else {
+                    if toolbarContainer?.superview !== win {
+                        installFloatingToolbar(in: win, autoShowAuthModal: false)
+                    } else if let tb = toolbarContainer {
+                        win.bringSubviewToFront(tb)
+                    }
+                    if let sp = speedPanelView, sp.superview === win {
+                        win.bringSubviewToFront(sp)
+                    }
+                    if let km = keyModalView, km.superview === win {
+                        win.bringSubviewToFront(km)
+                    }
+                }
             }
         }
 
