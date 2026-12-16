@@ -7,10 +7,13 @@ on:
 
 jobs:
   build-ios-arm64:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check Xcode Toolchain
+        run: xcodebuild -version
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -32,7 +35,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
-      - name: Build KSign Injectable Dynamic Library (.dylib)
+      - name: Build KSign Injectable Dynamic Library (.dylib) — Universal iPhone & iPad (iOS 15.0+)
         run: |
           xcodebuild \
             -project Dota2M4Mapper.xcodeproj \
