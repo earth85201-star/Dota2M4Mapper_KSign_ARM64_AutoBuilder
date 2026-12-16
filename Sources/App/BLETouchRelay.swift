@@ -103,6 +103,10 @@ public final class BLETouchRelay: NSObject, TouchSynthesizerBridge, CBCentralMan
         sendPacket(cmd: 0x03, fingerId: fingerId, xPt: 0, yPt: 0)
     }
 
+    @objc(cancelTouch:) public func cancelTouch(fingerId: Int) {
+        endTouch(fingerId: fingerId)
+    }
+
     @objc(tapTouch:x:y:durationMs:) public func tap(fingerId: Int, x: Double, y: Double, durationMs: Int) {
         beginTouch(fingerId: fingerId, x: x, y: y)
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(durationMs)) { [weak self] in

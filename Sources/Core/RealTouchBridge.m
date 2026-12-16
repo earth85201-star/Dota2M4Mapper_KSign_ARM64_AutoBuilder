@@ -14,6 +14,7 @@ static const NSInteger kDota2M4OverlayTag = 994200;
 - (void)beginTouch:(NSInteger)fingerId x:(double)x y:(double)y;
 - (void)moveTouch:(NSInteger)fingerId x:(double)x y:(double)y;
 - (void)endTouch:(NSInteger)fingerId;
+- (void)cancelTouch:(NSInteger)fingerId;
 @end
 
 @implementation Dota2M4RealTouchBridge
@@ -208,6 +209,25 @@ static const NSInteger kDota2M4OverlayTag = 994200;
     }];
 }
 
+- (void)cancelTouch:(NSInteger)fingerId {
+    [self runOnMain:^{
+        UITouch *touch = self.activeTouches[@(fingerId)];
+        if (!touch) return;
+
+        NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+        [self markOtherTouchesStationaryExcept:fingerId timestamp:now];
+
+        SEL setPhase = sel_registerName("setPhase:");
+        SEL setTime = sel_registerName("setTimestamp:");
+
+        if ([touch respondsToSelector:setPhase]) ((void (*)(id, SEL, UITouchPhase))objc_msgSend)(touch, setPhase, UITouchPhaseCancelled);
+        if ([touch respondsToSelector:setTime]) ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, setTime, now);
+
+        [self dispatchTouchesEvent];
+        [self.activeTouches removeObjectForKey:@(fingerId)];
+    }];
+}
+
 @end
 
 // Plain C exports invoked directly by Swift via @_silgen_name
@@ -221,4 +241,8 @@ void dota2m4_touch_move(NSInteger fingerId, double x, double y) {
 
 void dota2m4_touch_end(NSInteger fingerId) {
     [[Dota2M4RealTouchBridge shared] endTouch:fingerId];
+}
+
+void dota2m4_touch_cancel(NSInteger fingerId) {
+    [[Dota2M4RealTouchBridge shared] cancelTouch:fingerId];
 }

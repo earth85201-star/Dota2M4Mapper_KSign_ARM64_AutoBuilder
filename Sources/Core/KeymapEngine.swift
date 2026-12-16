@@ -46,6 +46,9 @@ public struct KeyBinding: Codable {
     public var onAimStateChanged: ((KeyBinding?) -> Void)?
 
     public private(set) var activeAimBinding: KeyBinding? = nil
+    private var aimSessionToken: Int = 0
+    private var currentAimTouchPt: CGPoint = .zero
+    private var isCancelGliding: Bool = false
     private var keyCaptureCallback: ((Int, String) -> Void)?
 
     private let defaultBindings: [KeyBinding] = [
@@ -259,23 +262,31 @@ public struct KeyBinding: Codable {
 
     // MARK: - True PC Dota 2 Skill Aim-Cast (1st press hold & aim -> Left-Click cast -> 2nd press/RMB/Esc cancel)
     private func beginAimCast(_ binding: KeyBinding) {
+        if isCancelGliding {
+            touchBridge?.cancelTouch(fingerId: aimFingerId)
+            isCancelGliding = false
+        }
+        aimSessionToken += 1
+        let token = aimSessionToken
+
         activeAimBinding = binding
         let size = currentWindowSize()
         let tx = Double(size.width * binding.xPct)
         let ty = Double(size.height * binding.yPct)
+        currentAimTouchPt = CGPoint(x: tx, y: ty)
 
         touchBridge?.beginTouch(fingerId: aimFingerId, x: tx, y: ty)
         onAimStateChanged?(binding)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(22)) { [weak self] in
-            guard let self = self, self.activeAimBinding?.id == binding.id else { return }
+            guard let self = self, self.aimSessionToken == token, self.activeAimBinding?.id == binding.id else { return }
             let cursor = self.virtualCursorProvider?() ?? CGPoint(x: size.width * 0.5, y: size.height * 0.5)
             self.updateAimCursor(cursor)
         }
     }
 
     public func updateAimCursor(_ cursor: CGPoint) {
-        guard let aim = activeAimBinding else { return }
+        guard let aim = activeAimBinding, !isCancelGliding else { return }
         let size = currentWindowSize()
         let tx = size.width * aim.xPct
         let ty = size.height * aim.yPct
@@ -290,6 +301,7 @@ public struct KeyBinding: Codable {
 
         let aimX = min(max(4, tx + cos(angle) * range * normDist), size.width - 4)
         let aimY = min(max(4, ty + sin(angle) * range * normDist), size.height - 4)
+        currentAimTouchPt = CGPoint(x: aimX, y: aimY)
         touchBridge?.moveTouch(fingerId: aimFingerId, x: Double(aimX), y: Double(aimY))
     }
 
@@ -298,6 +310,8 @@ public struct KeyBinding: Codable {
         if let pt = cursor {
             updateAimCursor(pt)
         }
+        aimSessionToken += 1
+        isCancelGliding = false
         activeAimBinding = nil
         onAimStateChanged?(nil)
         touchBridge?.endTouch(fingerId: aimFingerId)
@@ -305,19 +319,61 @@ public struct KeyBinding: Codable {
 
     public func cancelAimCast() {
         guard activeAimBinding != nil else { return }
+        aimSessionToken += 1
+        let token = aimSessionToken
+        isCancelGliding = true
         activeAimBinding = nil
         onAimStateChanged?(nil)
 
         let size = currentWindowSize()
         let cancelPct = cancelZonePctProvider?() ?? CGPoint(x: 0.910, y: 0.310)
-        let cx = Double(size.width * cancelPct.x)
-        let cy = Double(size.height * cancelPct.y)
+        let targetPt = CGPoint(x: size.width * cancelPct.x, y: size.height * cancelPct.y)
+        let startPt = (currentAimTouchPt.x > 0 || currentAimTouchPt.y > 0)
+            ? currentAimTouchPt
+            : CGPoint(x: size.width * 0.85, y: size.height * 0.80)
 
-        // Slide held skill finger onto the game's Red Cancel (X) zone before releasing so cooldown is never wasted
-        touchBridge?.moveTouch(fingerId: aimFingerId, x: cx, y: cy)
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(42)) { [weak self] in
-            guard let self = self else { return }
-            self.touchBridge?.endTouch(fingerId: self.aimFingerId)
+        func stepPt(_ t: CGFloat) -> CGPoint {
+            return CGPoint(
+                x: startPt.x + (targetPt.x - startPt.x) * t,
+                y: startPt.y + (targetPt.y - startPt.y) * t
+            )
+        }
+
+        // Smooth 4-step drag into the Red Cancel (X) zone + native UITouchPhaseCancelled abort so the skill NEVER casts!
+        let p1 = stepPt(0.35)
+        currentAimTouchPt = p1
+        touchBridge?.moveTouch(fingerId: aimFingerId, x: Double(p1.x), y: Double(p1.y))
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(18)) { [weak self] in
+            guard let self = self, self.aimSessionToken == token else { return }
+            let p2 = stepPt(0.70)
+            self.currentAimTouchPt = p2
+            self.touchBridge?.moveTouch(fingerId: self.aimFingerId, x: Double(p2.x), y: Double(p2.y))
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(36)) { [weak self] in
+            guard let self = self, self.aimSessionToken == token else { return }
+            self.currentAimTouchPt = targetPt
+            self.touchBridge?.moveTouch(fingerId: self.aimFingerId, x: Double(targetPt.x), y: Double(targetPt.y))
+            NotificationCenter.default.post(
+                name: Notification.Name("Dota2M4TouchBegan"),
+                object: nil,
+                userInfo: ["fingerId": 99, "x": targetPt.x, "y": targetPt.y]
+            )
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(56)) { [weak self] in
+            guard let self = self, self.aimSessionToken == token else { return }
+            let dwellX = min(size.width - 2, targetPt.x + 1.0)
+            let dwellY = min(size.height - 2, targetPt.y + 1.0)
+            self.currentAimTouchPt = CGPoint(x: dwellX, y: dwellY)
+            self.touchBridge?.moveTouch(fingerId: self.aimFingerId, x: Double(dwellX), y: Double(dwellY))
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(96)) { [weak self] in
+            guard let self = self, self.aimSessionToken == token else { return }
+            self.isCancelGliding = false
+            self.touchBridge?.cancelTouch(fingerId: self.aimFingerId)
         }
     }
 
@@ -357,10 +413,11 @@ public struct KeyBinding: Codable {
                     // 2nd press of same skill key -> Cancel aiming cleanly!
                     cancelAimCast()
                 } else if activeAimBinding != nil {
-                    // Switching from one aimable skill to another: cancel old first, then begin new
+                    // Switching from one aimable skill to another: finish cancel glide first, then begin new skill
                     cancelAimCast()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(65)) { [weak self] in
-                        self?.beginAimCast(match)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(130)) { [weak self] in
+                        guard let self = self, self.activeAimBinding == nil else { return }
+                        self.beginAimCast(match)
                     }
                 } else {
                     beginAimCast(match)

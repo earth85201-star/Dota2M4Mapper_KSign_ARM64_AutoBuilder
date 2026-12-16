@@ -12,6 +12,9 @@ private func dota2m4_touch_move(_ fingerId: Int, _ x: Double, _ y: Double)
 @_silgen_name("dota2m4_touch_end")
 private func dota2m4_touch_end(_ fingerId: Int)
 
+@_silgen_name("dota2m4_touch_cancel")
+private func dota2m4_touch_cancel(_ fingerId: Int)
+
 @objc public final class Dota2M4TouchBridge: NSObject, TouchSynthesizerBridge {
     /// True when running inside Dota 2 Mobile (.dylib), false inside the standalone companion app.
     @objc public var enableUIKitInjection: Bool = true
@@ -38,6 +41,12 @@ private func dota2m4_touch_end(_ fingerId: Int)
     @objc(endTouch:) public func endTouch(fingerId: Int) {
         if enableUIKitInjection {
             dota2m4_touch_end(fingerId)
+        }
+    }
+
+    @objc(cancelTouch:) public func cancelTouch(fingerId: Int) {
+        if enableUIKitInjection {
+            dota2m4_touch_cancel(fingerId)
         }
     }
 

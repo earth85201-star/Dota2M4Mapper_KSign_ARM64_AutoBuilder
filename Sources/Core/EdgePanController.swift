@@ -10,6 +10,7 @@ import GameController
     @objc(beginTouch:x:y:) func beginTouch(fingerId: Int, x: Double, y: Double)
     @objc(moveTouch:x:y:) func moveTouch(fingerId: Int, x: Double, y: Double)
     @objc(endTouch:) func endTouch(fingerId: Int)
+    @objc(cancelTouch:) func cancelTouch(fingerId: Int)
     @objc(tapTouch:x:y:durationMs:) func tap(fingerId: Int, x: Double, y: Double, durationMs: Int)
     @objc(quickcastTouch:fromX:fromY:toX:toY:) func quickcastDrag(fingerId: Int, fromX: Double, fromY: Double, toX: Double, toY: Double)
 }
@@ -33,12 +34,23 @@ private final class KeyHandleView: UIView {
 
 private final class AimCaptureView: UIView {
     var onLeftClickConfirm: ((CGPoint) -> Void)?
+    var onRightClickCancel: (() -> Void)?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if #available(iOS 13.4, *) {
+            if let mask = event?.buttonMask, mask.contains(.secondary) {
+                onRightClickCancel?()
+                return
+            }
+        }
         guard let t = touches.first else { return }
         let pt = t.location(in: self)
         onLeftClickConfirm?(pt)
     }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
 }
 
 @objc public final class EdgePanController: NSObject, UIGestureRecognizerDelegate {
@@ -122,7 +134,10 @@ private final class AimCaptureView: UIView {
     private var modalSelectedRange: CGFloat = 105
 
     private var aimCaptureView: AimCaptureView?
+    private var aimBannerWrap: UIView?
     private var aimBannerLabel: UILabel?
+    private var aimCalibrateBtn: UIButton?
+    private var isCalibratingCancelZone = false
     private var aimCleanupWorkItem: DispatchWorkItem?
 
     @objc public var isEnabled: Bool = true
@@ -905,7 +920,7 @@ private final class AimCaptureView: UIView {
         rebuildEditOverlay()
     }
 
-    // MARK: - PC Aim-Cast Transparent Left-Click Capture Overlay & Status Banner
+    // MARK: - PC Aim-Cast Transparent Left-Click Capture Overlay & Live Cancel-X Calibrator
     public func setAimingUI(activeBinding: KeyBinding?) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
@@ -913,20 +928,25 @@ private final class AimCaptureView: UIView {
             self.aimCleanupWorkItem = nil
 
             guard let binding = activeBinding else {
-                self.aimBannerLabel?.removeFromSuperview()
+                self.isCalibratingCancelZone = false
+                self.aimBannerWrap?.removeFromSuperview()
+                self.aimBannerWrap = nil
                 self.aimBannerLabel = nil
+                self.aimCalibrateBtn = nil
 
-                // Keep AimCaptureView alive for 75ms so the Left-Click mouse-up does not leak to the game!
+                // Keep AimCaptureView alive for 95ms so Left-Click / Right-Click release never leaks into the game!
                 let work = DispatchWorkItem { [weak self] in
                     self?.aimCaptureView?.removeFromSuperview()
                     self?.aimCaptureView = nil
                 }
                 self.aimCleanupWorkItem = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(75), execute: work)
+                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(95), execute: work)
                 return
             }
 
             guard let window = self.attachedWindow ?? EdgePanController.findGameWindow() else { return }
+            self.activeScreenBounds = window.bounds.size
+            self.isCalibratingCancelZone = false
 
             if self.aimCaptureView == nil {
                 let capture = AimCaptureView(frame: window.bounds)
@@ -936,7 +956,16 @@ private final class AimCaptureView: UIView {
                 capture.onLeftClickConfirm = { [weak self] pt in
                     guard let self = self else { return }
                     self.currentVirtualCursor = pt
+                    if self.isCalibratingCancelZone {
+                        self.completeCancelZoneCalibration(at: pt)
+                        return
+                    }
                     self.onAimLeftClickConfirm?(pt)
+                }
+                capture.onRightClickCancel = { [weak self] in
+                    guard let self = self else { return }
+                    self.isCalibratingCancelZone = false
+                    self.onAimCancel?()
                 }
                 if let toolbar = self.toolbarContainer {
                     window.insertSubview(capture, belowSubview: toolbar)
@@ -946,23 +975,79 @@ private final class AimCaptureView: UIView {
                 self.aimCaptureView = capture
             }
 
-            self.aimBannerLabel?.removeFromSuperview()
-            let bw = min(460, window.bounds.width - 32)
-            let banner = UILabel(frame: CGRect(x: max(16, (window.bounds.width - bw) * 0.5), y: 38, width: bw, height: 24))
-            banner.tag = EdgePanController.overlayTag
-            banner.isUserInteractionEnabled = false
-            banner.text = "AIM: [ \(binding.keyName) ]  ·  คลิกซ้าย = ปล่อยสกิล  ·  กด \(binding.keyName) ซ้ำ / คลิกขวา = ยกเลิก"
+            self.aimBannerWrap?.removeFromSuperview()
+            let bw = min(548, window.bounds.width - 28)
+            let wrap = UIView(frame: CGRect(x: max(14, (window.bounds.width - bw) * 0.5), y: 38, width: bw, height: 28))
+            wrap.tag = EdgePanController.overlayTag
+            wrap.backgroundColor = UIColor(red: 0.04, green: 0.16, blue: 0.28, alpha: 0.92)
+            wrap.layer.cornerRadius = 7
+            wrap.layer.borderWidth = 1
+            wrap.layer.borderColor = UIColor(red: 0.25, green: 0.76, blue: 1.0, alpha: 0.90).cgColor
+
+            let banner = UILabel(frame: CGRect(x: 10, y: 0, width: bw - 94, height: 28))
+            banner.text = "AIM: [ \(binding.keyName) ] · คลิกซ้าย=ปล่อย · กดซ้ำ/คลิกขวา/Esc=ยกเลิก"
             banner.font = UIFont.monospacedSystemFont(ofSize: 11, weight: .bold)
             banner.textColor = UIColor(red: 0.85, green: 0.96, blue: 1.0, alpha: 1.0)
-            banner.textAlignment = .center
-            banner.backgroundColor = UIColor(red: 0.04, green: 0.16, blue: 0.28, alpha: 0.90)
-            banner.layer.cornerRadius = 6
-            banner.layer.borderWidth = 1
-            banner.layer.borderColor = UIColor(red: 0.25, green: 0.76, blue: 1.0, alpha: 0.85).cgColor
-            banner.layer.masksToBounds = true
-            window.addSubview(banner)
+            banner.adjustsFontSizeToFitWidth = true
+            banner.minimumScaleFactor = 0.72
+            wrap.addSubview(banner)
+
+            let calBtn = makeBarButton(
+                frame: CGRect(x: bw - 80, y: 3, width: 74, height: 22),
+                title: "ตั้งจุด X",
+                bg: UIColor(red: 0.86, green: 0.16, blue: 0.18, alpha: 0.96)
+            )
+            calBtn.addTarget(self, action: #selector(startCancelZoneCalibration), for: .touchUpInside)
+            wrap.addSubview(calBtn)
+
+            window.addSubview(wrap)
+            self.aimBannerWrap = wrap
             self.aimBannerLabel = banner
+            self.aimCalibrateBtn = calBtn
         }
+    }
+
+    @objc private func startCancelZoneCalibration() {
+        isCalibratingCancelZone.toggle()
+        if isCalibratingCancelZone {
+            aimBannerWrap?.backgroundColor = UIColor(red: 0.48, green: 0.20, blue: 0.02, alpha: 0.95)
+            aimBannerWrap?.layer.borderColor = UIColor(red: 1.0, green: 0.68, blue: 0.18, alpha: 1.0).cgColor
+            aimBannerLabel?.text = "แตะหรือคลิกลงบนปุ่มกากบาทยกเลิก (X) สีแดงของเกมตอนนี้เลย!"
+            aimCalibrateBtn?.setTitle("กลับ", for: .normal)
+            aimCalibrateBtn?.backgroundColor = UIColor(white: 0.28, alpha: 0.95)
+        } else {
+            aimBannerWrap?.backgroundColor = UIColor(red: 0.04, green: 0.16, blue: 0.28, alpha: 0.92)
+            aimBannerWrap?.layer.borderColor = UIColor(red: 0.25, green: 0.76, blue: 1.0, alpha: 0.90).cgColor
+            aimBannerLabel?.text = "โหมดเล็งสกิล · คลิกซ้าย=ปล่อย · กดซ้ำ/คลิกขวา/Esc=ยกเลิก"
+            aimCalibrateBtn?.setTitle("ตั้งจุด X", for: .normal)
+            aimCalibrateBtn?.backgroundColor = UIColor(red: 0.86, green: 0.16, blue: 0.18, alpha: 0.96)
+        }
+    }
+
+    private func completeCancelZoneCalibration(at pt: CGPoint) {
+        isCalibratingCancelZone = false
+        let bounds = (attachedWindow ?? EdgePanController.findGameWindow())?.bounds.size ?? activeScreenBounds
+        let w = max(1, bounds.width)
+        let h = max(1, bounds.height)
+        cancelZonePct = CGPoint(
+            x: min(max(0.02, pt.x / w), 0.98),
+            y: min(max(0.02, pt.y / h), 0.98)
+        )
+        saveZones()
+        onAimCancel?()
+    }
+
+    private func isPointOverOverlayUI(_ pt: CGPoint) -> Bool {
+        if let tb = toolbarContainer, !tb.isHidden, tb.frame.insetBy(dx: -4, dy: -4).contains(pt) {
+            return true
+        }
+        if let banner = aimBannerWrap, !banner.isHidden, banner.frame.insetBy(dx: -4, dy: -4).contains(pt) {
+            return true
+        }
+        if let sp = speedPanelView, !sp.isHidden, sp.frame.insetBy(dx: -4, dy: -4).contains(pt) {
+            return true
+        }
+        return false
     }
 
     // MARK: - Live Visual Tap Ripple Feedback
@@ -975,19 +1060,22 @@ private final class AimCaptureView: UIView {
               let y = info["y"] as? CGFloat else { return }
 
         guard fingerId >= 3 || fingerId == 1 else { return }
-        let size: CGFloat = fingerId == 1 ? 16 : 28
+        let isCancel = (fingerId == 99)
+        let size: CGFloat = isCancel ? 40 : (fingerId == 1 ? 16 : 28)
         let ring = UIView(frame: CGRect(x: x - size * 0.5, y: y - size * 0.5, width: size, height: size))
         ring.tag = EdgePanController.overlayTag
         ring.isUserInteractionEnabled = false
         ring.layer.cornerRadius = size * 0.5
-        ring.layer.borderWidth = 2
-        let color: UIColor = fingerId == 1 ? .cyan : (fingerId == 8 ? UIColor(red: 0.25, green: 0.78, blue: 1.0, alpha: 1.0) : .green)
+        ring.layer.borderWidth = isCancel ? 2.5 : 2
+        let color: UIColor = isCancel
+            ? UIColor(red: 1.0, green: 0.22, blue: 0.22, alpha: 1.0)
+            : (fingerId == 1 ? .cyan : (fingerId == 8 ? UIColor(red: 0.25, green: 0.78, blue: 1.0, alpha: 1.0) : .green))
         ring.layer.borderColor = color.cgColor
-        ring.backgroundColor = color.withAlphaComponent(0.24)
+        ring.backgroundColor = color.withAlphaComponent(isCancel ? 0.32 : 0.24)
         window.addSubview(ring)
 
-        UIView.animate(withDuration: 0.18, animations: {
-            ring.transform = CGAffineTransform(scaleX: 1.35, y: 1.35)
+        UIView.animate(withDuration: isCancel ? 0.34 : 0.18, animations: {
+            ring.transform = CGAffineTransform(scaleX: 1.38, y: 1.38)
             ring.alpha = 0
         }, completion: { _ in
             ring.removeFromSuperview()
@@ -1017,7 +1105,7 @@ private final class AimCaptureView: UIView {
             lastHoverTime = now
             edgeGraceUntil = 0
 
-            if isGameplayInputActive && (isAimingProvider?() ?? false) {
+            if isGameplayInputActive && !isCalibratingCancelZone && (isAimingProvider?() ?? false) {
                 onAimCursorMoved?(currentVirtualCursor)
             }
             if isRightClickMoveHeld && true && isGameplayInputActive {
@@ -1087,21 +1175,31 @@ private final class AimCaptureView: UIView {
                 self.currentVirtualCursor.x = min(max(0, self.currentVirtualCursor.x + CGFloat(deltaX)), self.activeScreenBounds.width)
                 self.currentVirtualCursor.y = min(max(0, self.currentVirtualCursor.y - CGFloat(deltaY)), self.activeScreenBounds.height)
 
-                if self.isAimingProvider?() ?? false {
-                    self.onAimCursorMoved?(self.currentVirtualCursor)
-                }
-                if self.isRightClickMoveHeld && true {
-                    self.updateRightClickJoystickVector()
+                let nextPt = self.currentVirtualCursor
+                DispatchQueue.main.async {
+                    if !self.isCalibratingCancelZone && (self.isAimingProvider?() ?? false) {
+                        self.onAimCursorMoved?(nextPt)
+                    }
+                    if self.isRightClickMoveHeld && true {
+                        self.updateRightClickJoystickVector()
+                    }
                 }
             }
         }
 
-        // Left-Click confirms & casts active PC Aim-Cast skill!
+        // Left-Click confirms & casts active PC Aim-Cast skill (or finishes Cancel-X calibration)!
         input.leftButton.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard let self = self, pressed, self.isGameplayInputActive else { return }
-            if self.isAimingProvider?() ?? false {
-                DispatchQueue.main.async {
-                    self.onAimLeftClickConfirm?(self.currentVirtualCursor)
+            guard let self = self, pressed else { return }
+            DispatchQueue.main.async {
+                guard self.isGameplayInputActive else { return }
+                let pt = self.currentVirtualCursor
+                if self.isPointOverOverlayUI(pt) { return }
+                if self.isCalibratingCancelZone {
+                    self.completeCancelZoneCalibration(at: pt)
+                    return
+                }
+                if self.isAimingProvider?() ?? false {
+                    self.onAimLeftClickConfirm?(pt)
                 }
             }
         }
@@ -1122,21 +1220,24 @@ private final class AimCaptureView: UIView {
         }
 
         input.rightButton?.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard let self = self, self.isGameplayInputActive else { return }
-            // PC Dota 2 behavior: Right-Click while aiming cancels the skill cleanly!
-            if pressed && (self.isAimingProvider?() ?? false) {
-                DispatchQueue.main.async {
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                guard self.isGameplayInputActive else { return }
+                // PC Dota 2 behavior: Right-Click while aiming cancels the skill cleanly!
+                if pressed && (self.isAimingProvider?() ?? false) {
+                    self.isCalibratingCancelZone = false
                     self.onAimCancel?()
+                    return
                 }
-                return
-            }
-            guard true else { return }
-            self.isRightClickMoveHeld = pressed
-            if pressed {
-                self.beginRightClickJoystick()
-                self.updateRightClickJoystickVector()
-            } else {
-                self.touchBridge?.endTouch(fingerId: 2)
+                guard true else { return }
+                if pressed {
+                    self.isRightClickMoveHeld = true
+                    self.beginRightClickJoystick()
+                    self.updateRightClickJoystickVector()
+                } else if self.isRightClickMoveHeld {
+                    self.isRightClickMoveHeld = false
+                    self.touchBridge?.endTouch(fingerId: 2)
+                }
             }
         }
 
