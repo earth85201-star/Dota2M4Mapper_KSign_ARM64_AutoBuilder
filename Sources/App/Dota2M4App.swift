@@ -257,6 +257,9 @@ struct CompanionDashboardView: View {
     @State private var showCalibrationOverlay = false
     @State private var roshanSeconds = 0
     @State private var timerActive = false
+    @State private var isTotpUnlocked = TOTPAuthManager.shared.isUnlocked
+    @State private var totpInput = ""
+    @State private var totpFeedback = ""
 
     private let calibrationPoints: [CalibrationPoint] = [
         CalibrationPoint(id: "joy-move", key: "RMB / WASD", label: "เดิน / Right-Click Move", xPct: 0.1300, yPct: 0.8320, radiusPt: 76),
@@ -294,6 +297,53 @@ struct CompanionDashboardView: View {
                 .frame(width: 1, height: 1)
                 .allowsHitTesting(false)
 
+            if !isTotpUnlocked {
+                VStack(spacing: 14) {
+                    Text("ยืนยันตัวตน Google Authenticator")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white)
+                    Text("บัญชี: earth85201@gmail.com")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundColor(Color.green.opacity(0.9))
+                    Text("กรอกรหัส 6 หลักจาก Google Authenticator เพื่อเปิดใช้งานครั้งแรก 1 ครั้ง")
+                        .font(.system(size: 12))
+                        .foregroundColor(Color.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                    TextField("รหัส 6 หลัก", text: $totpInput)
+                        .keyboardType(.numberPad)
+                        .font(.system(size: 20, weight: .bold, design: .monospaced))
+                        .multilineTextAlignment(.center)
+                        .padding(10)
+                        .background(Color.white.opacity(0.1))
+                        .foregroundColor(.white)
+                        .cornerRadius(8)
+                        .frame(maxWidth: 220)
+                    if !totpFeedback.isEmpty {
+                        Text(totpFeedback)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.red)
+                    }
+                    Button("ปลดล็อกใช้งาน") {
+                        let res = TOTPAuthManager.shared.verifyAndUnlock(totpInput)
+                        if res.ok {
+                            isTotpUnlocked = true
+                            runtime.startInputEngineIfNeeded()
+                        } else {
+                            totpFeedback = res.message
+                        }
+                    }
+                    .font(.system(size: 14, weight: .bold))
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 10)
+                    .background(Color(red: 0.13, green: 0.72, blue: 0.37))
+                    .foregroundColor(.white)
+                    .cornerRadius(8)
+                }
+                .padding(24)
+                .background(Color(red: 0.08, green: 0.10, blue: 0.14))
+                .cornerRadius(14)
+                .padding(24)
+            } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -438,6 +488,7 @@ struct CompanionDashboardView: View {
                 }
                 .padding(16)
             }
+            }
         }
         .fullScreenCover(isPresented: $showCalibrationOverlay) {
             FullscreenCalibrationView(
@@ -447,7 +498,9 @@ struct CompanionDashboardView: View {
             )
         }
         .onAppear {
-            runtime.startInputEngineIfNeeded()
+            if isTotpUnlocked {
+                runtime.startInputEngineIfNeeded()
+            }
         }
         .onReceive(timer) { _ in
             if timerActive { roshanSeconds += 1 }

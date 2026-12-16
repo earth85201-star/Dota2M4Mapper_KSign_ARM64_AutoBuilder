@@ -100,11 +100,20 @@ public final class Dota2M4DylibRuntime: NSObject {
         keymap.cancelZonePctProvider = { [weak self] in
             self?.edgePan.cancelZonePct ?? CGPoint(x: 0.910, y: 0.310)
         }
+        keymap.cancelScreenPointProvider = { [weak self] in
+            self?.edgePan.currentCancelScreenPoint() ?? CGPoint(x: 1074, y: 254)
+        }
         keymap.onRecenterCamera = { [weak self] in
             self?.edgePan.recenterCameraOnHero()
         }
         keymap.onAimStateChanged = { [weak self] activeBinding in
             self?.edgePan.setAimingUI(activeBinding: activeBinding)
+        }
+        keymap.onAuthKeyInput = { [weak self] hid in
+            self?.edgePan.handleAuthHardwareKey(hidUsage: hid) ?? false
+        }
+        keymap.onStopAutoWalk = { [weak self] in
+            self?.edgePan.stopAutoWalk()
         }
 
         edgePan.isAimingProvider = { [weak self] in
@@ -122,6 +131,9 @@ public final class Dota2M4DylibRuntime: NSObject {
 
         edgePan.joystickCenterPctProvider = { [weak self] in
             self?.keymap.joystickCenterPct() ?? CGPoint(x: 0.130, y: 0.832)
+        }
+        edgePan.joystickScreenPointProvider = { [weak self] in
+            self?.keymap.joystickScreenCenter() ?? CGPoint(x: 153, y: 682)
         }
         edgePan.bindingsProvider = { [weak self] in
             self?.keymap.bindings ?? []

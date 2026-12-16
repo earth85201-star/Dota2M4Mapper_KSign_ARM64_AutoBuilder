@@ -133,7 +133,11 @@ static const NSInteger kDota2M4OverlayTag = 994200;
         UIWindow *window = [self activeKeyWindow];
         if (!window) return;
 
-        CGPoint pt = CGPointMake((CGFloat)x, (CGFloat)y);
+        CGFloat w = MAX(1.0, window.bounds.size.width);
+        CGFloat h = MAX(1.0, window.bounds.size.height);
+        CGFloat cx = MIN(MAX(0.0, (CGFloat)x), w);
+        CGFloat cy = MIN(MAX(0.0, (CGFloat)y), h);
+        CGPoint pt = CGPointMake(cx, cy);
         UIView *hitView = [self gameHitViewInWindow:window atPoint:pt];
 
         UITouch *touch = [[UITouch alloc] init];
@@ -151,6 +155,7 @@ static const NSInteger kDota2M4OverlayTag = 994200;
         SEL setFirst = sel_registerName("_setIsFirstTouchForView:");
         SEL setRadius = sel_registerName("setMajorRadius:");
 
+        CGFloat adaptiveRadius = MIN(12.0, MAX(6.0, MIN(w, h) * 0.015));
         if ([touch respondsToSelector:setWin]) ((void (*)(id, SEL, id))objc_msgSend)(touch, setWin, window);
         if ([touch respondsToSelector:setView]) ((void (*)(id, SEL, id))objc_msgSend)(touch, setView, hitView);
         if ([touch respondsToSelector:setTap]) ((void (*)(id, SEL, NSUInteger))objc_msgSend)(touch, setTap, 1);
@@ -159,7 +164,7 @@ static const NSInteger kDota2M4OverlayTag = 994200;
         if ([touch respondsToSelector:setTime]) ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, setTime, now);
         if ([touch respondsToSelector:setLoc]) ((void (*)(id, SEL, CGPoint, BOOL))objc_msgSend)(touch, setLoc, pt, YES);
         if ([touch respondsToSelector:setFirst]) ((void (*)(id, SEL, BOOL))objc_msgSend)(touch, setFirst, YES);
-        if ([touch respondsToSelector:setRadius]) ((void (*)(id, SEL, CGFloat))objc_msgSend)(touch, setRadius, 12.0);
+        if ([touch respondsToSelector:setRadius]) ((void (*)(id, SEL, CGFloat))objc_msgSend)(touch, setRadius, adaptiveRadius);
 
         self.activeTouches[@(fingerId)] = touch;
         [self dispatchTouchesEvent];
@@ -173,7 +178,10 @@ static const NSInteger kDota2M4OverlayTag = 994200;
             [self beginTouch:fingerId x:x y:y];
             return;
         }
-        CGPoint pt = CGPointMake((CGFloat)x, (CGFloat)y);
+        UIWindow *window = touch.window ?: [self activeKeyWindow];
+        CGFloat w = window ? MAX(1.0, window.bounds.size.width) : 2000.0;
+        CGFloat h = window ? MAX(1.0, window.bounds.size.height) : 2000.0;
+        CGPoint pt = CGPointMake(MIN(MAX(0.0, (CGFloat)x), w), MIN(MAX(0.0, (CGFloat)y), h));
         NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
 
         [self markOtherTouchesStationaryExcept:fingerId timestamp:now];

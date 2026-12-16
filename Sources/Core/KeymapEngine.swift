@@ -29,6 +29,61 @@ public struct KeyBinding: Codable {
     public var needsAlt: Bool
     public var needsShift: Bool
     public var macroSteps: [MacroTouchStep]
+    public var isDeviceCalibrated: Bool = false
+
+    public init(
+        id: String,
+        hidUsage: Int,
+        keyName: String,
+        label: String,
+        mode: BindingTriggerMode,
+        xPct: CGFloat,
+        yPct: CGFloat,
+        radiusPt: CGFloat,
+        aimRangePt: CGFloat,
+        needsCtrl: Bool,
+        needsAlt: Bool,
+        needsShift: Bool,
+        macroSteps: [MacroTouchStep],
+        isDeviceCalibrated: Bool = false
+    ) {
+        self.id = id
+        self.hidUsage = hidUsage
+        self.keyName = keyName
+        self.label = label
+        self.mode = mode
+        self.xPct = xPct
+        self.yPct = yPct
+        self.radiusPt = radiusPt
+        self.aimRangePt = aimRangePt
+        self.needsCtrl = needsCtrl
+        self.needsAlt = needsAlt
+        self.needsShift = needsShift
+        self.macroSteps = macroSteps
+        self.isDeviceCalibrated = isDeviceCalibrated
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, hidUsage, keyName, label, mode, xPct, yPct, radiusPt, aimRangePt, needsCtrl, needsAlt, needsShift, macroSteps, isDeviceCalibrated
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        hidUsage = try c.decode(Int.self, forKey: .hidUsage)
+        keyName = try c.decode(String.self, forKey: .keyName)
+        label = try c.decode(String.self, forKey: .label)
+        mode = try c.decode(BindingTriggerMode.self, forKey: .mode)
+        xPct = try c.decode(CGFloat.self, forKey: .xPct)
+        yPct = try c.decode(CGFloat.self, forKey: .yPct)
+        radiusPt = try c.decode(CGFloat.self, forKey: .radiusPt)
+        aimRangePt = try c.decode(CGFloat.self, forKey: .aimRangePt)
+        needsCtrl = try c.decode(Bool.self, forKey: .needsCtrl)
+        needsAlt = try c.decode(Bool.self, forKey: .needsAlt)
+        needsShift = try c.decode(Bool.self, forKey: .needsShift)
+        macroSteps = try c.decodeIfPresent([MacroTouchStep].self, forKey: .macroSteps) ?? []
+        isDeviceCalibrated = try c.decodeIfPresent(Bool.self, forKey: .isDeviceCalibrated) ?? false
+    }
 }
 
 @objc public final class KeymapEngine: NSObject {
@@ -42,8 +97,11 @@ public struct KeyBinding: Codable {
     public var virtualCursorProvider: (() -> CGPoint)?
     public var isEnabledProvider: (() -> Bool)?
     public var cancelZonePctProvider: (() -> CGPoint)?
+    public var cancelScreenPointProvider: (() -> CGPoint)?
     public var onRecenterCamera: (() -> Void)?
     public var onAimStateChanged: ((KeyBinding?) -> Void)?
+    public var onAuthKeyInput: ((Int) -> Bool)?
+    public var onStopAutoWalk: (() -> Void)?
 
     public private(set) var activeAimBinding: KeyBinding? = nil
     private var aimSessionToken: Int = 0
@@ -112,6 +170,7 @@ public struct KeyBinding: Codable {
         if let idx = bindings.firstIndex(where: { $0.id == id }) {
             bindings[idx].xPct = min(max(0.01, xPct), 0.99)
             bindings[idx].yPct = min(max(0.01, yPct), 0.99)
+            bindings[idx].isDeviceCalibrated = true
         }
     }
 
@@ -130,7 +189,8 @@ public struct KeyBinding: Codable {
             needsCtrl: false,
             needsAlt: false,
             needsShift: false,
-            macroSteps: []
+            macroSteps: [],
+            isDeviceCalibrated: true
         )
         bindings.append(binding)
         saveBindings()
@@ -170,6 +230,14 @@ public struct KeyBinding: Codable {
             return CGPoint(x: joy.xPct, y: joy.yPct)
         }
         return CGPoint(x: 0.130, y: 0.832)
+    }
+
+    public func joystickScreenCenter() -> CGPoint {
+        if let joy = bindings.first(where: { $0.mode == .joystick }) {
+            return screenPoint(for: joy)
+        }
+        let metrics = currentScreenMetrics()
+        return metrics.project(refPct: CGPoint(x: 0.130, y: 0.832))
     }
 
     public static func humanKeyName(forHidUsage hid: Int) -> String {
@@ -235,7 +303,14 @@ public struct KeyBinding: Codable {
                 return
             }
 
-            if let enabledFn = self.isEnabledProvider, !enabledFn() { return }
+            if let enabledFn = self.isEnabledProvider, !enabledFn() {
+                if pressed, let authHandler = self.onAuthKeyInput {
+                    DispatchQueue.main.async {
+                        _ = authHandler(hid)
+                    }
+                }
+                return
+            }
 
             let ctrlHeld = (input.button(forKeyCode: .leftControl)?.isPressed ?? false) ||
                            (input.button(forKeyCode: .rightControl)?.isPressed ?? false)
@@ -250,14 +325,13 @@ public struct KeyBinding: Codable {
         }
     }
 
-    private func currentWindowSize() -> CGSize {
-        if useFullScreenOutputCoords {
-            return CGSize(width: 1180, height: 820)
-        }
-        if let win = EdgePanController.findGameWindow() {
-            return win.bounds.size
-        }
-        return CGSize(width: 1180, height: 820)
+    private func currentScreenMetrics() -> AdaptiveScreenMetrics {
+        return AdaptiveScreenMetrics.current(for: EdgePanController.findGameWindow(), useReferenceSpace: useFullScreenOutputCoords)
+    }
+
+    public func screenPoint(for binding: KeyBinding) -> CGPoint {
+        let metrics = currentScreenMetrics()
+        return metrics.resolve(xPct: binding.xPct, yPct: binding.yPct, isDeviceCalibrated: binding.isDeviceCalibrated)
     }
 
     // MARK: - True PC Dota 2 Skill Aim-Cast (1st press hold & aim -> Left-Click cast -> 2nd press/RMB/Esc cancel)
@@ -270,12 +344,12 @@ public struct KeyBinding: Codable {
         let token = aimSessionToken
 
         activeAimBinding = binding
-        let size = currentWindowSize()
-        let tx = Double(size.width * binding.xPct)
-        let ty = Double(size.height * binding.yPct)
-        currentAimTouchPt = CGPoint(x: tx, y: ty)
+        let metrics = currentScreenMetrics()
+        let size = metrics.bounds
+        let originPt = screenPoint(for: binding)
+        currentAimTouchPt = originPt
 
-        touchBridge?.beginTouch(fingerId: aimFingerId, x: tx, y: ty)
+        touchBridge?.beginTouch(fingerId: aimFingerId, x: Double(originPt.x), y: Double(originPt.y))
         onAimStateChanged?(binding)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(22)) { [weak self] in
@@ -287,20 +361,21 @@ public struct KeyBinding: Codable {
 
     public func updateAimCursor(_ cursor: CGPoint) {
         guard let aim = activeAimBinding, !isCancelGliding else { return }
-        let size = currentWindowSize()
-        let tx = size.width * aim.xPct
-        let ty = size.height * aim.yPct
+        let metrics = currentScreenMetrics()
+        let size = metrics.bounds
+        let originPt = screenPoint(for: aim)
 
         let dx = cursor.x - size.width * 0.5
         let dy = cursor.y - size.height * 0.5
         let dist = hypot(dx, dy)
         let maxScreenRadius = max(1, min(size.width, size.height) * 0.42)
         let normDist = min(1.0, dist / maxScreenRadius)
-        let range = max(55, aim.aimRangePt > 0 ? aim.aimRangePt : 105)
+        let baseRange = max(55, aim.aimRangePt > 0 ? aim.aimRangePt : 105)
+        let range = metrics.scaledDistance(baseRange, min: 36, max: 180)
         let angle = atan2(dy, dx)
 
-        let aimX = min(max(4, tx + cos(angle) * range * normDist), size.width - 4)
-        let aimY = min(max(4, ty + sin(angle) * range * normDist), size.height - 4)
+        let aimX = min(max(4, originPt.x + cos(angle) * range * normDist), size.width - 4)
+        let aimY = min(max(4, originPt.y + sin(angle) * range * normDist), size.height - 4)
         currentAimTouchPt = CGPoint(x: aimX, y: aimY)
         touchBridge?.moveTouch(fingerId: aimFingerId, x: Double(aimX), y: Double(aimY))
     }
@@ -325,12 +400,18 @@ public struct KeyBinding: Codable {
         activeAimBinding = nil
         onAimStateChanged?(nil)
 
-        let size = currentWindowSize()
-        let cancelPct = cancelZonePctProvider?() ?? CGPoint(x: 0.910, y: 0.310)
-        let targetPt = CGPoint(x: size.width * cancelPct.x, y: size.height * cancelPct.y)
+        let metrics = currentScreenMetrics()
+        let size = metrics.bounds
+        let targetPt: CGPoint
+        if let provided = cancelScreenPointProvider?() {
+            targetPt = provided
+        } else {
+            let cancelPct = cancelZonePctProvider?() ?? CGPoint(x: 0.910, y: 0.310)
+            targetPt = metrics.project(refPct: cancelPct)
+        }
         let startPt = (currentAimTouchPt.x > 0 || currentAimTouchPt.y > 0)
             ? currentAimTouchPt
-            : CGPoint(x: size.width * 0.85, y: size.height * 0.80)
+            : metrics.project(refPct: CGPoint(x: 0.85, y: 0.80))
 
         func stepPt(_ t: CGFloat) -> CGPoint {
             return CGPoint(
@@ -380,10 +461,13 @@ public struct KeyBinding: Codable {
     public func dispatch(hidUsage: Int, ctrlHeld: Bool = false, altHeld: Bool = false, shiftHeld: Bool = false, pressed: Bool) {
         guard hidUsage != 0 else { return }
 
-        // Esc cancels active PC Aim-Cast immediately
-        if hidUsage == escHidUsage && pressed && activeAimBinding != nil {
-            cancelAimCast()
-            return
+        // Esc cancels active PC Aim-Cast & stops auto-walk immediately
+        if hidUsage == escHidUsage && pressed {
+            onStopAutoWalk?()
+            if activeAimBinding != nil {
+                cancelAimCast()
+                return
+            }
         }
 
         // F1 (or configured recenter key): lift Minimap Edge-Pan hold & snap camera back to hero
@@ -401,9 +485,15 @@ public struct KeyBinding: Codable {
             binding.needsShift == shiftHeld
         }) else { return }
 
-        let size = currentWindowSize()
-        let tx = Double(size.width * match.xPct)
-        let ty = Double(size.height * match.yPct)
+        if pressed && (hidUsage == 22 || match.mode == .tap || match.mode == .quickcast) {
+            onStopAutoWalk?()
+        }
+
+        let metrics = currentScreenMetrics()
+        let size = metrics.bounds
+        let pt = screenPoint(for: match)
+        let tx = Double(pt.x)
+        let ty = Double(pt.y)
         let fingerId = (abs(match.id.hashValue) % 5) + 3
 
         switch match.mode {
@@ -434,10 +524,11 @@ public struct KeyBinding: Codable {
                 let dy = cursor.y - size.height * 0.5
                 let maxScreenRadius = max(1, min(size.width, size.height) * 0.42)
                 let normDist = min(1.0, hypot(dx, dy) / maxScreenRadius)
-                let range = max(55, match.aimRangePt > 0 ? match.aimRangePt : 100)
+                let baseRange = max(55, match.aimRangePt > 0 ? match.aimRangePt : 100)
+                let range = metrics.scaledDistance(baseRange, min: 36, max: 180)
                 let angle = atan2(dy, dx)
-                let aimX = tx + Double(cos(angle) * range * normDist)
-                let aimY = ty + Double(sin(angle) * range * normDist)
+                let aimX = Double(min(max(4, pt.x + cos(angle) * range * normDist), size.width - 4))
+                let aimY = Double(min(max(4, pt.y + sin(angle) * range * normDist), size.height - 4))
                 touchBridge?.quickcastDrag(fingerId: fingerId, fromX: tx, fromY: ty, toX: aimX, toY: aimY)
             }
         case .hold:
@@ -452,8 +543,9 @@ public struct KeyBinding: Codable {
                     touchBridge?.tap(fingerId: fingerId, x: tx, y: ty, durationMs: 48)
                 } else {
                     for (idx, step) in match.macroSteps.enumerated() {
-                        let sx = Double(size.width * step.xPct)
-                        let sy = Double(size.height * step.yPct)
+                        let sPt = metrics.resolve(xPct: step.xPct, yPct: step.yPct, isDeviceCalibrated: match.isDeviceCalibrated)
+                        let sx = Double(sPt.x)
+                        let sy = Double(sPt.y)
                         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(step.delayMs)) { [weak self] in
                             self?.touchBridge?.tap(fingerId: fingerId + idx, x: sx, y: sy, durationMs: 42)
                         }
