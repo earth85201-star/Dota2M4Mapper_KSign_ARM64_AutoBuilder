@@ -263,9 +263,10 @@ struct CompanionDashboardView: View {
 
     private let calibrationPoints: [CalibrationPoint] = [
         CalibrationPoint(id: "joy-move", key: "RMB / WASD", label: "เดิน / Right-Click Move", xPct: 0.1300, yPct: 0.8320, radiusPt: 76),
-        CalibrationPoint(id: "skill-q", key: "Q", label: "สกิล 1 (Shrapnel)", xPct: 0.7770, yPct: 0.7920, radiusPt: 32),
-        CalibrationPoint(id: "skill-w", key: "W", label: "สกิล 2 (Take Aim)", xPct: 0.8120, yPct: 0.7060, radiusPt: 32),
-        CalibrationPoint(id: "skill-r", key: "R", label: "อัลติเมท (Assassinate)", xPct: 0.8880, yPct: 0.6730, radiusPt: 36),
+        CalibrationPoint(id: "skill-q", key: "Q", label: "สกิล 1 (Skill 1)", xPct: 0.7820, yPct: 0.8060, radiusPt: 30),
+        CalibrationPoint(id: "skill-w", key: "W", label: "สกิล 2 (Skill 2)", xPct: 0.8070, yPct: 0.7310, radiusPt: 30),
+        CalibrationPoint(id: "skill-e", key: "E", label: "สกิล 3 (Skill 3)", xPct: 0.8580, yPct: 0.6810, radiusPt: 30),
+        CalibrationPoint(id: "skill-r", key: "R", label: "อัลติเมท (Ultimate)", xPct: 0.9190, yPct: 0.6780, radiusPt: 32),
         CalibrationPoint(id: "lvl-q", key: "Ctrl+Q", label: "อัปเลเวลสกิล 1 (+)", xPct: 0.8110, yPct: 0.8070, radiusPt: 16),
         CalibrationPoint(id: "lvl-w", key: "Ctrl+W", label: "อัปเลเวลสกิล 2 (+)", xPct: 0.8420, yPct: 0.7360, radiusPt: 16),
         CalibrationPoint(id: "combat-attack", key: "A", label: "โจมตีปกติ (Attack)", xPct: 0.8930, yPct: 0.8340, radiusPt: 50),
@@ -461,7 +462,7 @@ struct CompanionDashboardView: View {
 
                     // Active Hotkeys Cheat-Sheet
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("ปุ่มคีย์ลัดที่ตั้งไว้ (24 ปุ่ม)")
+                        Text("ปุ่มคีย์ลัดที่ตั้งไว้ (25 ปุ่ม)")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(.white)
 

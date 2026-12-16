@@ -141,11 +141,14 @@ public final class Dota2M4DylibRuntime: NSObject {
         edgePan.onBindingMoved = { [weak self] id, xPct, yPct in
             self?.keymap.updateBinding(id: id, xPct: xPct, yPct: yPct)
         }
-        edgePan.onAddBinding = { [weak self] hid, name, mode, range in
-            self?.keymap.addCustomBinding(hidUsage: hid, keyName: name, mode: mode, aimRangePt: range)
+        edgePan.onBindingRadiusChanged = { [weak self] id, radiusPt in
+            self?.keymap.updateBindingRadius(id: id, radiusPt: radiusPt)
         }
-        edgePan.onUpdateBindingMeta = { [weak self] id, hid, name, mode, range in
-            self?.keymap.updateBindingMeta(id: id, hidUsage: hid, keyName: name, mode: mode, aimRangePt: range)
+        edgePan.onAddBinding = { [weak self] hid, name, mode, range, radius in
+            self?.keymap.addCustomBinding(hidUsage: hid, keyName: name, mode: mode, aimRangePt: range, radiusPt: radius)
+        }
+        edgePan.onUpdateBindingMeta = { [weak self] id, hid, name, mode, range, radius in
+            self?.keymap.updateBindingMeta(id: id, hidUsage: hid, keyName: name, mode: mode, aimRangePt: range, radiusPt: radius)
         }
         edgePan.onDeleteBinding = { [weak self] id in
             self?.keymap.deleteBinding(id: id)

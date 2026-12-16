@@ -2,7 +2,7 @@
   "schemaVersion": "1.1.0",
   "profileId": "dota-pc-qwer",
   "profileName": "Dota 2 PC Standard (QWER)",
-  "exportedAt": "2026-12-16T13:27:19.810Z",
+  "exportedAt": "2026-12-16T14:03:11.912Z",
   "deviceTarget": {
     "model": "iPad Air 11\" (M4)",
     "logicalPoints": {
@@ -63,71 +63,94 @@
     },
     {
       "id": "skill-q",
-      "label": "สกิล 1 (Shrapnel)",
+      "label": "สกิล 1 (Skill 1)",
       "key": "Q",
       "keyCode": "KeyQ",
       "modifiers": [],
       "category": "skill",
       "triggerMode": "aimcast",
       "normalizedPct": {
-        "x": 77.7,
-        "y": 79.2
+        "x": 78.2,
+        "y": 80.6
       },
       "ipadPoints": {
-        "x": 917,
-        "y": 649
+        "x": 923,
+        "y": 661
       },
       "nativePixels": {
-        "x": 1834,
-        "y": 1299
+        "x": 1846,
+        "y": 1322
       },
-      "radiusPt": 32,
+      "radiusPt": 30,
       "aimRangePt": 105
     },
     {
       "id": "skill-w",
-      "label": "สกิล 2 (Take Aim)",
+      "label": "สกิล 2 (Skill 2)",
       "key": "W",
       "keyCode": "KeyW",
       "modifiers": [],
       "category": "skill",
-      "triggerMode": "tap",
+      "triggerMode": "aimcast",
       "normalizedPct": {
-        "x": 81.2,
-        "y": 70.6
+        "x": 80.7,
+        "y": 73.1
       },
       "ipadPoints": {
-        "x": 958,
-        "y": 579
+        "x": 952,
+        "y": 599
       },
       "nativePixels": {
-        "x": 1916,
-        "y": 1158
+        "x": 1905,
+        "y": 1199
       },
-      "radiusPt": 32,
-      "aimRangePt": null
+      "radiusPt": 30,
+      "aimRangePt": 105
+    },
+    {
+      "id": "skill-e",
+      "label": "สกิล 3 (Skill 3)",
+      "key": "E",
+      "keyCode": "KeyE",
+      "modifiers": [],
+      "category": "skill",
+      "triggerMode": "aimcast",
+      "normalizedPct": {
+        "x": 85.8,
+        "y": 68.1
+      },
+      "ipadPoints": {
+        "x": 1012,
+        "y": 558
+      },
+      "nativePixels": {
+        "x": 2025,
+        "y": 1117
+      },
+      "radiusPt": 30,
+      "aimRangePt": 105
     },
     {
       "id": "skill-r",
-      "label": "อัลติเมท (Assassinate)",
+      "label": "อัลติเมท (Ultimate)",
       "key": "R",
       "keyCode": "KeyR",
       "modifiers": [],
       "category": "skill",
       "triggerMode": "aimcast",
       "normalizedPct": {
-        "x": 88.8,
-        "y": 67.3
+        "x": 91.9,
+        "y": 67.8
       },
       "ipadPoints": {
-        "x": 1048,
-        "y": 552
+        "x": 1084,
+        "y": 556
       },
       "nativePixels": {
-        "x": 2096,
-        "y": 1104
+        "x": 2169,
+        "y": 1112
       },
-      "radiusPt": 36,
+      "radiusPt": 32,
       "aimRangePt": 115
     },
     {

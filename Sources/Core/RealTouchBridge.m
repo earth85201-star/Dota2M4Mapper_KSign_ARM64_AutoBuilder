@@ -227,7 +227,13 @@ static const NSInteger kDota2M4OverlayTag = 994200;
 
         SEL setPhase = sel_registerName("setPhase:");
         SEL setTime = sel_registerName("setTimestamp:");
+        SEL setLoc = sel_registerName("_setLocationInWindow:resetPrevious:");
 
+        // Move touch off-screen BEFORE sending UITouchPhaseCancelled so Unity's StandaloneInputModule
+        // sees currentOverGo == nil and can NEVER fire OnPointerClick (e.g., stray Minimap Attack Ping!).
+        if ([touch respondsToSelector:setLoc]) {
+            ((void (*)(id, SEL, CGPoint, BOOL))objc_msgSend)(touch, setLoc, CGPointMake(-999.0, -999.0), YES);
+        }
         if ([touch respondsToSelector:setPhase]) ((void (*)(id, SEL, UITouchPhase))objc_msgSend)(touch, setPhase, UITouchPhaseCancelled);
         if ([touch respondsToSelector:setTime]) ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(touch, setTime, now);
 

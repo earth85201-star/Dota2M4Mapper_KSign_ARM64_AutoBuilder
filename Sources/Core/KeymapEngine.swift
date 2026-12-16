@@ -1,6 +1,6 @@
 // KeymapEngine.swift
 // Exact USB HID GCKeyCode.rawValue Key Dispatcher + PC Aim-Cast Engine + Full In-Game CRUD Storage
-// Profile: Dota 2 PC Standard (QWER) (24 bindings)
+// Profile: Dota 2 PC Standard (QWER) (25 bindings)
 
 import UIKit
 import GameController
@@ -87,7 +87,7 @@ public struct KeyBinding: Codable {
 }
 
 @objc public final class KeymapEngine: NSObject {
-    private static let savedBindingsKey = "Dota2M4_SavedBindingsJSON_v2"
+    private static let savedBindingsKey = "Dota2M4_SavedBindingsJSON_v3"
     private let recenterHidUsage: Int = 58
     private let escHidUsage: Int = 41
     private let aimFingerId: Int = 8
@@ -111,9 +111,10 @@ public struct KeyBinding: Codable {
 
     private let defaultBindings: [KeyBinding] = [
         KeyBinding(id: "joy-move", hidUsage: -2, keyName: "RMB / WASD", label: "เดิน / Right-Click Move", mode: .joystick, xPct: 0.1300, yPct: 0.8320, radiusPt: 76, aimRangePt: 105, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
-        KeyBinding(id: "skill-q", hidUsage: 20, keyName: "Q", label: "สกิล 1 (Shrapnel)", mode: .aimcast, xPct: 0.7770, yPct: 0.7920, radiusPt: 32, aimRangePt: 105, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
-        KeyBinding(id: "skill-w", hidUsage: 26, keyName: "W", label: "สกิล 2 (Take Aim)", mode: .tap, xPct: 0.8120, yPct: 0.7060, radiusPt: 32, aimRangePt: 105, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
-        KeyBinding(id: "skill-r", hidUsage: 21, keyName: "R", label: "อัลติเมท (Assassinate)", mode: .aimcast, xPct: 0.8880, yPct: 0.6730, radiusPt: 36, aimRangePt: 115, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
+        KeyBinding(id: "skill-q", hidUsage: 20, keyName: "Q", label: "สกิล 1 (Skill 1)", mode: .aimcast, xPct: 0.7820, yPct: 0.8060, radiusPt: 30, aimRangePt: 105, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
+        KeyBinding(id: "skill-w", hidUsage: 26, keyName: "W", label: "สกิล 2 (Skill 2)", mode: .aimcast, xPct: 0.8070, yPct: 0.7310, radiusPt: 30, aimRangePt: 105, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
+        KeyBinding(id: "skill-e", hidUsage: 8, keyName: "E", label: "สกิล 3 (Skill 3)", mode: .aimcast, xPct: 0.8580, yPct: 0.6810, radiusPt: 30, aimRangePt: 105, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
+        KeyBinding(id: "skill-r", hidUsage: 21, keyName: "R", label: "อัลติเมท (Ultimate)", mode: .aimcast, xPct: 0.9190, yPct: 0.6780, radiusPt: 32, aimRangePt: 115, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
         KeyBinding(id: "lvl-q", hidUsage: 20, keyName: "Ctrl+Q", label: "อัปเลเวลสกิล 1 (+)", mode: .tap, xPct: 0.8110, yPct: 0.8070, radiusPt: 16, aimRangePt: 105, needsCtrl: true, needsAlt: false, needsShift: false, macroSteps: []),
         KeyBinding(id: "lvl-w", hidUsage: 26, keyName: "Ctrl+W", label: "อัปเลเวลสกิล 2 (+)", mode: .tap, xPct: 0.8420, yPct: 0.7360, radiusPt: 16, aimRangePt: 105, needsCtrl: true, needsAlt: false, needsShift: false, macroSteps: []),
         KeyBinding(id: "combat-attack", hidUsage: 4, keyName: "A", label: "โจมตีปกติ (Attack)", mode: .tap, xPct: 0.8930, yPct: 0.8340, radiusPt: 50, aimRangePt: 105, needsCtrl: false, needsAlt: false, needsShift: false, macroSteps: []),
@@ -174,7 +175,13 @@ public struct KeyBinding: Codable {
         }
     }
 
-    public func addCustomBinding(hidUsage: Int, keyName: String, mode: BindingTriggerMode, aimRangePt: CGFloat) {
+    public func updateBindingRadius(id: String, radiusPt: CGFloat) {
+        if let idx = bindings.firstIndex(where: { $0.id == id }) {
+            bindings[idx].radiusPt = min(max(14, radiusPt), 96)
+        }
+    }
+
+    public func addCustomBinding(hidUsage: Int, keyName: String, mode: BindingTriggerMode, aimRangePt: CGFloat, radiusPt: CGFloat) {
         let newId = "custom-\(Int(Date().timeIntervalSince1970 * 1000))"
         let binding = KeyBinding(
             id: newId,
@@ -184,7 +191,7 @@ public struct KeyBinding: Codable {
             mode: mode,
             xPct: 0.50,
             yPct: 0.54,
-            radiusPt: 28,
+            radiusPt: min(max(14, radiusPt), 96),
             aimRangePt: aimRangePt,
             needsCtrl: false,
             needsAlt: false,
@@ -196,12 +203,13 @@ public struct KeyBinding: Codable {
         saveBindings()
     }
 
-    public func updateBindingMeta(id: String, hidUsage: Int, keyName: String, mode: BindingTriggerMode, aimRangePt: CGFloat) {
+    public func updateBindingMeta(id: String, hidUsage: Int, keyName: String, mode: BindingTriggerMode, aimRangePt: CGFloat, radiusPt: CGFloat) {
         if let idx = bindings.firstIndex(where: { $0.id == id }) {
             bindings[idx].hidUsage = hidUsage
             bindings[idx].keyName = keyName
             bindings[idx].mode = mode
             bindings[idx].aimRangePt = aimRangePt
+            bindings[idx].radiusPt = min(max(14, radiusPt), 96)
             bindings[idx].needsCtrl = false
             bindings[idx].needsAlt = false
             bindings[idx].needsShift = false

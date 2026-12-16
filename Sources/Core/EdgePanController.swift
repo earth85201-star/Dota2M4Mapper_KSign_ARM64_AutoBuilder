@@ -233,13 +233,30 @@ public enum CameraPanMode: Int {
 
 private final class KeyHandleView: UIView {
     let bindingId: String
-    init(bindingId: String, frame: CGRect) {
+    var currentRadiusPt: CGFloat = 28
+    weak var dotView: UIView?
+    weak var keyLabel: UILabel?
+    weak var tagLabel: UILabel?
+
+    init(bindingId: String, radiusPt: CGFloat, frame: CGRect) {
         self.bindingId = bindingId
+        self.currentRadiusPt = radiusPt
         super.init(frame: frame)
     }
     required init?(coder: NSCoder) {
         self.bindingId = ""
         super.init(coder: coder)
+    }
+
+    func applyDiameter(_ diameter: CGFloat, uiScale: CGFloat) {
+        let c = center
+        bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+        center = c
+        layer.cornerRadius = diameter * 0.5
+        dotView?.frame = CGRect(x: diameter * 0.5 - 2.5, y: diameter * 0.5 - 2.5, width: 5, height: 5)
+        keyLabel?.frame = CGRect(x: 2, y: max(2, diameter * 0.5 - 15), width: diameter - 4, height: 13)
+        keyLabel?.font = UIFont.monospacedSystemFont(ofSize: max(8.5, 10.5 * uiScale), weight: .bold)
+        tagLabel?.frame = CGRect(x: 2, y: min(diameter - 12, diameter * 0.5 + 3), width: diameter - 4, height: 10)
     }
 }
 
@@ -264,12 +281,34 @@ private final class AimCaptureView: UIView {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
 }
 
-// Intercepts raw battlefield taps while Minimap Pan finger #1 is held, preventing "Hold Minimap + Tap = Attack Ping!"
+// Intercepts stray physical Right-Clicks (preventing raw iPadOS taps/pings while GCMouse walks)
+// AND intercepts battlefield clicks while Minimap Pan finger #1 is held or within its 160ms cancel cooldown.
+// Completely transparent (point(inside:) == false) for all normal Left-Clicks & finger touches!
 private final class MinimapClickGuardView: UIView {
+    var isGameplayActiveProvider: (() -> Bool)?
+    var isMinimapActiveProvider: (() -> Bool)?
+    var swallowAllUntilProvider: (() -> CFTimeInterval)?
     var minimapFrameProvider: (() -> CGRect)?
     var onBattlefieldClick: ((CGPoint, Bool) -> Void)?
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard isGameplayActiveProvider?() ?? false else { return false }
+
+        var isSecondary = false
+        if #available(iOS 13.4, *) {
+            if let mask = event?.buttonMask, mask.contains(.secondary) {
+                isSecondary = true
+            }
+        }
+        // Always swallow raw iPadOS secondary (Right-Click) touches on the game canvas so ONLY GCMouse handles 1-click walk!
+        if isSecondary {
+            return true
+        }
+
+        let minimapHeld = isMinimapActiveProvider?() ?? false
+        let inCooldown = CACurrentMediaTime() < (swallowAllUntilProvider?() ?? 0)
+        guard minimapHeld || inCooldown else { return false }
+
         if let mapFrame = minimapFrameProvider?(), mapFrame.contains(point) {
             return false
         }
@@ -398,7 +437,7 @@ public struct AdaptiveScreenMetrics {
     private static let panSpeedKey = "Dota2M4_PanSpeed_v1"
     private static let edgeZoneKey = "Dota2M4_EdgeZone_v1"
     private static let walkSpeedKey = "Dota2M4_WalkSpeed_v1"
-    private static let minimapRectKey = "Dota2M4_MinimapRect_v2"
+    private static let minimapRectKey = "Dota2M4_MinimapRect_v3"
     private static let cancelZoneKey = "Dota2M4_CancelZone_v1"
 
     private let defaultEdgeZonePt: CGFloat = 34
@@ -420,13 +459,15 @@ public struct AdaptiveScreenMetrics {
     private let defaultJoyYPct: CGFloat = 0.8320
     private let joystickRadiusPt: CGFloat = 76
 
-    // Safe inner Top-Left Minimap rect (avoids top-right [↗] expand icon AND bottom (!) Ping/Chat/More bar!)
-    private let defaultMinimapRectPct = CGRect(x: 0.044, y: 0.038, width: 0.118, height: 0.160)
-    private var minimapRectPct = CGRect(x: 0.044, y: 0.038, width: 0.118, height: 0.160)
+    // Tight safe inner Top-Left Minimap rect (strictly away from [↗] expand icon AND bottom (!) Ping/Chat/More bar!)
+    private let defaultMinimapRectPct = CGRect(x: 0.044, y: 0.048, width: 0.104, height: 0.146)
+    private var minimapRectPct = CGRect(x: 0.044, y: 0.048, width: 0.104, height: 0.146)
     private var hasCustomMinimapRect = false
     private var minimapCursorLocal = CGPoint(x: 0.5, y: 0.5)
     private var isMinimapFingerHeld = false
     private var lastMinimapCancelTime: CFTimeInterval = 0
+    private var swallowClicksUntil: CFTimeInterval = 0
+    private var minimapBreakoutToken: Int = 0
     private var minimapClickGuardView: MinimapClickGuardView?
 
     // Red "Cancel Skill (X)" drag target for cancelling PC Aim-Cast without wasting cooldown
@@ -488,11 +529,16 @@ public struct AdaptiveScreenMetrics {
     private var modalModeButtons: [BindingTriggerMode: UIButton] = [:]
     private var modalRangeLabel: UILabel?
     private var modalRangeSlider: UISlider?
+    private var modalRadiusLabel: UILabel?
+    private var modalRadiusSlider: UISlider?
     private var modalEditingId: String? = nil
     private var modalSelectedHid: Int = 8 // Default 'E'
     private var modalSelectedKeyName: String = "E"
     private var modalSelectedMode: BindingTriggerMode = .aimcast
     private var modalSelectedRange: CGFloat = 105
+    private var modalSelectedRadius: CGFloat = 28
+    private var pinchStartRadiusPt: CGFloat = 28
+    private var pinchStartMinimapSize: CGSize = .zero
 
     private var aimCaptureView: AimCaptureView?
     private var aimBannerWrap: UIView?
@@ -521,8 +567,9 @@ public struct AdaptiveScreenMetrics {
     public var joystickScreenPointProvider: (() -> CGPoint)?
     public var bindingsProvider: (() -> [KeyBinding])?
     public var onBindingMoved: ((String, CGFloat, CGFloat) -> Void)?
-    public var onAddBinding: ((Int, String, BindingTriggerMode, CGFloat) -> Void)?
-    public var onUpdateBindingMeta: ((String, Int, String, BindingTriggerMode, CGFloat) -> Void)?
+    public var onBindingRadiusChanged: ((String, CGFloat) -> Void)?
+    public var onAddBinding: ((Int, String, BindingTriggerMode, CGFloat, CGFloat) -> Void)?
+    public var onUpdateBindingMeta: ((String, Int, String, BindingTriggerMode, CGFloat, CGFloat) -> Void)?
     public var onDeleteBinding: ((String) -> Void)?
     public var onSaveBindings: (() -> Void)?
     public var onResetBindings: (() -> Void)?
@@ -664,6 +711,8 @@ public struct AdaptiveScreenMetrics {
             }
             if let guardView = minimapClickGuardView {
                 guardView.frame = window.bounds
+            } else {
+                ensureMinimapClickGuard()
             }
             if let capture = aimCaptureView {
                 capture.frame = window.bounds
@@ -727,6 +776,7 @@ public struct AdaptiveScreenMetrics {
             if self.showFloatingToggle {
                 self.installFloatingToolbar(in: window, autoShowAuthModal: true)
             }
+            self.ensureMinimapClickGuard()
         }
     }
 
@@ -1701,7 +1751,7 @@ public struct AdaptiveScreenMetrics {
         hintWrap.layer.cornerRadius = 7
 
         let hint = UILabel(frame: CGRect(x: 10, y: 0, width: barW - 76, height: 28))
-        hint.text = "ลากปุ่มให้ตรงไอคอน • แตะปุ่มเปลี่ยนคีย์/โหมด AIM • กด RESET คืนค่าอัตโนมัติ"
+        hint.text = "ลากย้าย • ถ่าง/บีบนิ้วปรับขนาด • แตะปุ่มแก้คีย์/ขนาด • กด RESET คืนค่า"
         hint.font = UIFont.systemFont(ofSize: 11.5, weight: .bold)
         hint.textColor = .white
         hint.adjustsFontSizeToFitWidth = true
@@ -1713,7 +1763,7 @@ public struct AdaptiveScreenMetrics {
         hintWrap.addSubview(rstBtn)
         overlay.addSubview(hintWrap)
 
-        // Draggable Minimap Pan Region Box (Auto-scaled for any device unless manually dragged)
+        // Draggable + Pinch-Resizable Minimap Pan Region Box (Auto-scaled for any device unless manually adjusted)
         let mapFrame = currentMinimapFrame()
         let mapBox = UIView(frame: mapFrame)
         mapBox.backgroundColor = UIColor(red: 0.14, green: 0.55, blue: 0.95, alpha: 0.22)
@@ -1730,9 +1780,12 @@ public struct AdaptiveScreenMetrics {
         mapLbl.minimumScaleFactor = 0.6
         mapLbl.layer.cornerRadius = 4
         mapLbl.layer.masksToBounds = true
+        mapLbl.autoresizingMask = [.flexibleWidth]
         mapBox.addSubview(mapLbl)
         let mapPan = UIPanGestureRecognizer(target: self, action: #selector(handleMinimapBoxPan(_:)))
+        let mapPinch = UIPinchGestureRecognizer(target: self, action: #selector(handleMinimapBoxPinch(_:)))
         mapBox.addGestureRecognizer(mapPan)
+        mapBox.addGestureRecognizer(mapPinch)
         overlay.addSubview(mapBox)
 
         // Draggable Red CANCEL X Target (Auto-scaled for any device unless manually calibrated)
@@ -1757,14 +1810,15 @@ public struct AdaptiveScreenMetrics {
         cancelCircle.addGestureRecognizer(cancelPan)
         overlay.addSubview(cancelCircle)
 
-        // Draggable + Tappable Keybind Handles (Auto-anchored to Left/Center/Right Safe Area!)
+        // Draggable + Pinch-Resizable + Tappable Keybind Handles (Auto-anchored to Left/Center/Right Safe Area!)
         let items = bindingsProvider?() ?? []
         for item in items {
-            let diameter = metrics.scaledDistance(item.radiusPt * 2.0, min: 30, max: 116)
+            let diameter = metrics.scaledDistance(item.radiusPt * 2.0, min: 26, max: 196)
             let pt = metrics.resolve(xPct: item.xPct, yPct: item.yPct, isDeviceCalibrated: item.isDeviceCalibrated)
 
             let handle = KeyHandleView(
                 bindingId: item.id,
+                radiusPt: item.radiusPt,
                 frame: CGRect(x: pt.x - diameter * 0.5, y: pt.y - diameter * 0.5, width: diameter, height: diameter)
             )
             let isJoy = item.mode == .joystick
@@ -1787,6 +1841,7 @@ public struct AdaptiveScreenMetrics {
             dot.layer.cornerRadius = 2.5
             dot.isUserInteractionEnabled = false
             handle.addSubview(dot)
+            handle.dotView = dot
 
             let lbl = UILabel(frame: CGRect(x: 2, y: max(2, diameter * 0.5 - 15), width: diameter - 4, height: 13))
             lbl.text = item.keyName
@@ -1797,6 +1852,7 @@ public struct AdaptiveScreenMetrics {
             lbl.minimumScaleFactor = 0.6
             lbl.isUserInteractionEnabled = false
             handle.addSubview(lbl)
+            handle.keyLabel = lbl
 
             if item.mode == .aimcast || item.mode == .quickcast || item.mode == .hold {
                 let tagLbl = UILabel(frame: CGRect(x: 2, y: min(diameter - 12, diameter * 0.5 + 3), width: diameter - 4, height: 10))
@@ -1806,12 +1862,15 @@ public struct AdaptiveScreenMetrics {
                 tagLbl.textAlignment = .center
                 tagLbl.isUserInteractionEnabled = false
                 handle.addSubview(tagLbl)
+                handle.tagLabel = tagLbl
             }
 
             let pan = UIPanGestureRecognizer(target: self, action: #selector(handleKeyHandlePan(_:)))
+            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handleKeyHandlePinch(_:)))
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleKeyHandleTap(_:)))
             tap.require(toFail: pan)
             handle.addGestureRecognizer(pan)
+            handle.addGestureRecognizer(pinch)
             handle.addGestureRecognizer(tap)
             overlay.addSubview(handle)
         }
@@ -1835,6 +1894,20 @@ public struct AdaptiveScreenMetrics {
         let ny = min(max(12, handle.center.y + delta.y), h - 12)
         handle.center = CGPoint(x: nx, y: ny)
         onBindingMoved?(handle.bindingId, nx / w, ny / h)
+    }
+
+    @objc private func handleKeyHandlePinch(_ gesture: UIPinchGestureRecognizer) {
+        guard let handle = gesture.view as? KeyHandleView else { return }
+        if gesture.state == .began {
+            pinchStartRadiusPt = handle.currentRadiusPt
+        } else if gesture.state == .changed || gesture.state == .ended {
+            let nextRadius = min(max(14.0, (pinchStartRadiusPt * gesture.scale).rounded()), 96.0)
+            handle.currentRadiusPt = nextRadius
+            let metrics = currentScreenMetrics()
+            let diameter = metrics.scaledDistance(nextRadius * 2.0, min: 26, max: 196)
+            handle.applyDiameter(diameter, uiScale: metrics.uiScale)
+            onBindingRadiusChanged?(handle.bindingId, nextRadius)
+        }
     }
 
     @objc private func handleKeyHandleTap(_ gesture: UITapGestureRecognizer) {
@@ -1861,6 +1934,27 @@ public struct AdaptiveScreenMetrics {
         minimapCursorLocal = CGPoint(x: 0.5, y: 0.5)
     }
 
+    @objc private func handleMinimapBoxPinch(_ gesture: UIPinchGestureRecognizer) {
+        guard let box = gesture.view, let superview = box.superview else { return }
+        if gesture.state == .began {
+            pinchStartMinimapSize = box.bounds.size
+        } else if gesture.state == .changed || gesture.state == .ended {
+            let sw = max(1, superview.bounds.width)
+            let sh = max(1, superview.bounds.height)
+            let nextW = min(max(52, pinchStartMinimapSize.width * gesture.scale), sw * 0.42)
+            let nextH = min(max(52, pinchStartMinimapSize.height * gesture.scale), sh * 0.48)
+            let c = box.center
+            var f = CGRect(x: c.x - nextW * 0.5, y: c.y - nextH * 0.5, width: nextW, height: nextH)
+            f.origin.x = min(max(0, f.origin.x), sw - f.width)
+            f.origin.y = min(max(0, f.origin.y), sh - f.height)
+            box.frame = f
+
+            hasCustomMinimapRect = true
+            minimapRectPct = CGRect(x: f.origin.x / sw, y: f.origin.y / sh, width: f.width / sw, height: f.height / sh)
+            minimapCursorLocal = CGPoint(x: 0.5, y: 0.5)
+        }
+    }
+
     @objc private func handleCancelZonePan(_ gesture: UIPanGestureRecognizer) {
         guard let circle = gesture.view, let superview = circle.superview else { return }
         let delta = gesture.translation(in: superview)
@@ -1875,7 +1969,7 @@ public struct AdaptiveScreenMetrics {
         cancelZonePct = CGPoint(x: nx / w, y: ny / h)
     }
 
-    // MARK: - In-Game Add / Edit / Delete Keybinding Modal (Safe-Area Responsive)
+    // MARK: - In-Game Add / Edit / Resize / Delete Keybinding Modal (Safe-Area Responsive)
     private func openKeyModal(editing: KeyBinding?) {
         closeKeyModal()
         guard let window = attachedWindow ?? EdgePanController.findGameWindow() else { return }
@@ -1885,12 +1979,13 @@ public struct AdaptiveScreenMetrics {
         modalSelectedKeyName = editing?.keyName ?? "E"
         modalSelectedMode = editing?.mode ?? .aimcast
         modalSelectedRange = max(55, editing?.aimRangePt ?? 105)
+        modalSelectedRadius = min(max(14, editing?.radiusPt ?? 28), 96)
 
         let metrics = AdaptiveScreenMetrics.current(for: window, useReferenceSpace: false)
         let safe = metrics.safeRect
-        let mw = min(356, max(284, safe.width - 16))
-        let mh = min(278, max(246, safe.height - 16))
-        let compact = mh < 268
+        let mw = min(360, max(286, safe.width - 16))
+        let mh = min(326, max(284, safe.height - 14))
+        let compact = mh < 312
         let card = UIView(frame: CGRect(
             x: safe.minX + (safe.width - mw) * 0.5,
             y: safe.minY + (safe.height - mh) * 0.5,
@@ -1903,7 +1998,7 @@ public struct AdaptiveScreenMetrics {
         card.layer.borderWidth = 1.5
         card.layer.borderColor = UIColor(red: 0.25, green: 0.72, blue: 1.0, alpha: 0.55).cgColor
 
-        let titleLbl = UILabel(frame: CGRect(x: 14, y: 8, width: mw - 28, height: 20))
+        let titleLbl = UILabel(frame: CGRect(x: 14, y: 8, width: mw - 28, height: 18))
         titleLbl.text = editing == nil ? "เพิ่มปุ่ม Keymapping ใหม่ในเกม" : "แก้ไขปุ่ม: \(editing!.label)"
         titleLbl.font = UIFont.systemFont(ofSize: 13, weight: .bold)
         titleLbl.textColor = .white
@@ -1911,9 +2006,9 @@ public struct AdaptiveScreenMetrics {
         titleLbl.minimumScaleFactor = 0.75
         card.addSubview(titleLbl)
 
-        let capY: CGFloat = compact ? 32 : 38
+        let capY: CGFloat = compact ? 30 : 34
         let capBtn = UIButton(type: .system)
-        capBtn.frame = CGRect(x: 14, y: capY, width: mw - 28, height: compact ? 30 : 34)
+        capBtn.frame = CGRect(x: 14, y: capY, width: mw - 28, height: compact ? 28 : 32)
         capBtn.setTitle("ปุ่มที่เลือก: [ \(modalSelectedKeyName) ]  (แตะแล้วกดคีย์บอร์ด)", for: .normal)
         capBtn.titleLabel?.font = UIFont.monospacedSystemFont(ofSize: 11.5, weight: .bold)
         capBtn.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -1931,10 +2026,10 @@ public struct AdaptiveScreenMetrics {
         let presets: [(String, Int)] = [("E", 8), ("D", 7), ("F", 9), ("Z", 29), ("X", 27), ("V", 25), ("M4", -4), ("M5", -5)]
         let chipGap: CGFloat = 3.5
         let chipW = floor((mw - 28 - chipGap * CGFloat(presets.count - 1)) / CGFloat(presets.count))
-        let chipY: CGFloat = compact ? 68 : 78
+        let chipY: CGFloat = capY + (compact ? 33 : 38)
         for (idx, pair) in presets.enumerated() {
             let chip = UIButton(type: .system)
-            chip.frame = CGRect(x: 14 + CGFloat(idx) * (chipW + chipGap), y: chipY, width: chipW, height: 24)
+            chip.frame = CGRect(x: 14 + CGFloat(idx) * (chipW + chipGap), y: chipY, width: chipW, height: 22)
             chip.setTitle(pair.0, for: .normal)
             chip.titleLabel?.font = UIFont.monospacedSystemFont(ofSize: 10, weight: .bold)
             chip.setTitleColor(.white, for: .normal)
@@ -1946,8 +2041,8 @@ public struct AdaptiveScreenMetrics {
         }
 
         // Mode picker label
-        let modeLblY: CGFloat = compact ? 98 : 110
-        let modeLbl = UILabel(frame: CGRect(x: 14, y: modeLblY, width: mw - 28, height: 15))
+        let modeLblY: CGFloat = chipY + (compact ? 26 : 30)
+        let modeLbl = UILabel(frame: CGRect(x: 14, y: modeLblY, width: mw - 28, height: 14))
         modeLbl.text = "รูปแบบปุ่ม (AIM = กด 1 ครั้งเล็งตามเมาส์ + คลิกซ้ายปล่อย):"
         modeLbl.font = UIFont.systemFont(ofSize: 10, weight: .semibold)
         modeLbl.textColor = UIColor(white: 0.78, alpha: 1.0)
@@ -1963,10 +2058,10 @@ public struct AdaptiveScreenMetrics {
             (.hold, "HOLD")
         ]
         let btnW = (mw - 28 - 18) / 4.0
-        let modeBtnY = modeLblY + 18
+        let modeBtnY = modeLblY + 16
         for (idx, m) in modes.enumerated() {
             let b = UIButton(type: .system)
-            b.frame = CGRect(x: 14 + CGFloat(idx) * (btnW + 6), y: modeBtnY, width: btnW, height: 28)
+            b.frame = CGRect(x: 14 + CGFloat(idx) * (btnW + 6), y: modeBtnY, width: btnW, height: 26)
             b.setTitle(m.1, for: .normal)
             b.titleLabel?.font = UIFont.monospacedSystemFont(ofSize: 10, weight: .bold)
             b.setTitleColor(.white, for: .normal)
@@ -1978,8 +2073,34 @@ public struct AdaptiveScreenMetrics {
         }
         refreshModalModeButtons()
 
+        // Button Size Slider + Quick -/+ Stepper (14 - 96 pt)
+        let szLblY = modeBtnY + (compact ? 31 : 35)
+        let szLbl = UILabel(frame: CGRect(x: 14, y: szLblY, width: mw - 92, height: 16))
+        szLbl.font = UIFont.monospacedSystemFont(ofSize: 10.5, weight: .bold)
+        szLbl.textColor = UIColor(red: 0.35, green: 0.92, blue: 0.62, alpha: 1.0)
+        szLbl.text = "ขนาดปุ่ม (Button Size): \(Int(modalSelectedRadius)) pt"
+        card.addSubview(szLbl)
+        self.modalRadiusLabel = szLbl
+
+        let minusBtn = makeBarButton(frame: CGRect(x: mw - 72, y: szLblY - 2, width: 26, height: 20), title: "-", bg: UIColor(white: 0.22, alpha: 0.95))
+        minusBtn.addTarget(self, action: #selector(modalRadiusMinusTapped), for: .touchUpInside)
+        card.addSubview(minusBtn)
+
+        let plusBtn = makeBarButton(frame: CGRect(x: mw - 40, y: szLblY - 2, width: 26, height: 20), title: "+", bg: UIColor(white: 0.22, alpha: 0.95))
+        plusBtn.addTarget(self, action: #selector(modalRadiusPlusTapped), for: .touchUpInside)
+        card.addSubview(plusBtn)
+
+        let szSlider = UISlider(frame: CGRect(x: 14, y: szLblY + 18, width: mw - 28, height: 22))
+        szSlider.minimumValue = 14
+        szSlider.maximumValue = 96
+        szSlider.value = Float(modalSelectedRadius)
+        szSlider.minimumTrackTintColor = UIColor(red: 0.20, green: 0.82, blue: 0.50, alpha: 1.0)
+        szSlider.addTarget(self, action: #selector(modalRadiusChanged(_:)), for: .valueChanged)
+        card.addSubview(szSlider)
+        self.modalRadiusSlider = szSlider
+
         // Aim Range Slider
-        let rLblY = modeBtnY + 34
+        let rLblY = szLblY + (compact ? 42 : 46)
         let rLbl = UILabel(frame: CGRect(x: 14, y: rLblY, width: mw - 28, height: 16))
         rLbl.font = UIFont.monospacedSystemFont(ofSize: 10.5, weight: .bold)
         rLbl.textColor = UIColor(red: 0.55, green: 0.88, blue: 1.0, alpha: 1.0)
@@ -1987,7 +2108,7 @@ public struct AdaptiveScreenMetrics {
         card.addSubview(rLbl)
         self.modalRangeLabel = rLbl
 
-        let rSlider = UISlider(frame: CGRect(x: 14, y: rLblY + 18, width: mw - 28, height: 24))
+        let rSlider = UISlider(frame: CGRect(x: 14, y: rLblY + 18, width: mw - 28, height: 22))
         rSlider.minimumValue = 55
         rSlider.maximumValue = 165
         rSlider.value = Float(modalSelectedRange)
@@ -1997,7 +2118,7 @@ public struct AdaptiveScreenMetrics {
         self.modalRangeSlider = rSlider
 
         // Bottom Buttons
-        let btnY = mh - 38
+        let btnY = mh - 36
         let cancelW: CGFloat = 76
         let confirmW: CGFloat = 112
         let cancelBtn = makeBarButton(frame: CGRect(x: 14, y: btnY, width: cancelW, height: 28), title: "ยกเลิก", bg: UIColor(white: 0.24, alpha: 0.95))
@@ -2030,6 +2151,8 @@ public struct AdaptiveScreenMetrics {
         modalCaptureBtn = nil
         modalRangeLabel = nil
         modalRangeSlider = nil
+        modalRadiusLabel = nil
+        modalRadiusSlider = nil
         modalModeButtons.removeAll()
     }
 
@@ -2079,6 +2202,23 @@ public struct AdaptiveScreenMetrics {
         }
     }
 
+    @objc private func modalRadiusChanged(_ sender: UISlider) {
+        modalSelectedRadius = CGFloat(Int(sender.value.rounded()))
+        modalRadiusLabel?.text = "ขนาดปุ่ม (Button Size): \(Int(modalSelectedRadius)) pt"
+    }
+
+    @objc private func modalRadiusMinusTapped() {
+        modalSelectedRadius = max(14, modalSelectedRadius - 2)
+        modalRadiusSlider?.value = Float(modalSelectedRadius)
+        modalRadiusLabel?.text = "ขนาดปุ่ม (Button Size): \(Int(modalSelectedRadius)) pt"
+    }
+
+    @objc private func modalRadiusPlusTapped() {
+        modalSelectedRadius = min(96, modalSelectedRadius + 2)
+        modalRadiusSlider?.value = Float(modalSelectedRadius)
+        modalRadiusLabel?.text = "ขนาดปุ่ม (Button Size): \(Int(modalSelectedRadius)) pt"
+    }
+
     @objc private func modalRangeChanged(_ sender: UISlider) {
         modalSelectedRange = CGFloat(Int(sender.value.rounded()))
         modalRangeLabel?.text = "ระยะลากเล็งสกิล (Aim Range): \(Int(modalSelectedRange)) pt"
@@ -2098,9 +2238,9 @@ public struct AdaptiveScreenMetrics {
 
     @objc private func confirmKeyModalTapped() {
         if let id = modalEditingId {
-            onUpdateBindingMeta?(id, modalSelectedHid, modalSelectedKeyName, modalSelectedMode, modalSelectedRange)
+            onUpdateBindingMeta?(id, modalSelectedHid, modalSelectedKeyName, modalSelectedMode, modalSelectedRange, modalSelectedRadius)
         } else {
-            onAddBinding?(modalSelectedHid, modalSelectedKeyName, modalSelectedMode, modalSelectedRange)
+            onAddBinding?(modalSelectedHid, modalSelectedKeyName, modalSelectedMode, modalSelectedRange, modalSelectedRadius)
         }
         closeKeyModal()
         rebuildEditOverlay()
@@ -2502,27 +2642,48 @@ public struct AdaptiveScreenMetrics {
     }
 
     private func ensureMinimapClickGuard() {
-        guard minimapClickGuardView == nil else { return }
         guard let window = attachedWindow ?? EdgePanController.findGameWindow() else { return }
+        if let existing = minimapClickGuardView {
+            existing.frame = window.bounds
+            if existing.superview !== window {
+                if let toolbar = toolbarContainer, toolbar.superview === window {
+                    window.insertSubview(existing, belowSubview: toolbar)
+                } else {
+                    window.addSubview(existing)
+                }
+            }
+            return
+        }
 
         let guardView = MinimapClickGuardView(frame: window.bounds)
         guardView.tag = EdgePanController.overlayTag
         guardView.backgroundColor = .clear
         guardView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        guardView.isGameplayActiveProvider = { [weak self] in
+            self?.isGameplayInputActive ?? false
+        }
+        guardView.isMinimapActiveProvider = { [weak self] in
+            self?.isMinimapFingerHeld ?? false
+        }
+        guardView.swallowAllUntilProvider = { [weak self] in
+            self?.swallowClicksUntil ?? 0
+        }
         guardView.minimapFrameProvider = { [weak self] in
             self?.currentMinimapFrame() ?? .zero
         }
         guardView.onBattlefieldClick = { [weak self] pt, isRightClick in
             guard let self = self else { return }
             self.currentVirtualCursor = pt
-            self.cancelMinimapHoldSilently()
+            if self.isMinimapFingerHeld {
+                self.cancelMinimapHoldSilently()
+            }
             if isRightClick && true && self.isGameplayInputActive {
                 if (CACurrentMediaTime() - self.rightClickDownTime) > 0.04 {
                     self.handleRightClickWalkDown(at: pt, delayMs: 28)
                 }
             }
         }
-        if let toolbar = toolbarContainer {
+        if let toolbar = toolbarContainer, toolbar.superview === window {
             window.insertSubview(guardView, belowSubview: toolbar)
         } else {
             window.addSubview(guardView)
@@ -2530,20 +2691,18 @@ public struct AdaptiveScreenMetrics {
         self.minimapClickGuardView = guardView
     }
 
-    private func removeMinimapClickGuard() {
-        minimapClickGuardView?.removeFromSuperview()
-        minimapClickGuardView = nil
-    }
-
     private func cancelMinimapHoldSilently() {
+        minimapBreakoutToken += 1
         if isMinimapFingerHeld {
-            // ALWAYS use cancelTouch (UITouchPhaseCancelled) instead of endTouch so lifting off the Minimap NEVER triggers an Attack Ping!
+            // 1) Move touch off-screen (-999,-999) + UITouchPhaseCancelled so Unity NEVER fires OnPointerClick (Attack Ping!)
+            // 2) Keep click guard active for 160ms so any in-flight physical mouse touchesEnded cannot leak into the game!
             touchBridge?.cancelTouch(fingerId: 1)
             isMinimapFingerHeld = false
             isCameraPanning = false
-            lastMinimapCancelTime = CACurrentMediaTime()
+            let now = CACurrentMediaTime()
+            lastMinimapCancelTime = now
+            swallowClicksUntil = now + 0.16
         }
-        removeMinimapClickGuard()
     }
 
     @objc public func recenterCameraOnHero() {
@@ -2557,8 +2716,8 @@ public struct AdaptiveScreenMetrics {
     }
 
     private func advanceMinimapPan(dxLocal: CGFloat, dyLocal: CGFloat) {
-        minimapCursorLocal.x = min(max(0.06, minimapCursorLocal.x + dxLocal), 0.94)
-        minimapCursorLocal.y = min(max(0.06, minimapCursorLocal.y + dyLocal), 0.94)
+        minimapCursorLocal.x = min(max(0.08, minimapCursorLocal.x + dxLocal), 0.92)
+        minimapCursorLocal.y = min(max(0.08, minimapCursorLocal.y + dyLocal), 0.92)
 
         let mapFrame = currentMinimapFrame()
         let px = Double(mapFrame.minX + minimapCursorLocal.x * mapFrame.width)
@@ -2568,7 +2727,22 @@ public struct AdaptiveScreenMetrics {
             isMinimapFingerHeld = true
             isCameraPanning = true
             ensureMinimapClickGuard()
+            minimapBreakoutToken += 1
+            let token = minimapBreakoutToken
+
+            // Immediately break past Unity's 10px pixelDragThreshold so even a brief edge brush
+            // becomes dragging=true (eligibleForClick=false) and NEVER triggers a Minimap Attack Ping!
+            let breakoutOffset = (px + 14.0 <= Double(mapFrame.maxX - 3.0)) ? 14.0 : -14.0
+            let breakoutX = min(max(Double(mapFrame.minX + 3.0), px + breakoutOffset), Double(mapFrame.maxX - 3.0))
             touchBridge?.beginTouch(fingerId: 1, x: px, y: py)
+            touchBridge?.moveTouch(fingerId: 1, x: breakoutX, y: py)
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(12)) { [weak self] in
+                guard let self = self, self.isMinimapFingerHeld, self.minimapBreakoutToken == token else { return }
+                let mf = self.currentMinimapFrame()
+                let curX = Double(mf.minX + self.minimapCursorLocal.x * mf.width)
+                let curY = Double(mf.minY + self.minimapCursorLocal.y * mf.height)
+                self.touchBridge?.moveTouch(fingerId: 1, x: curX, y: curY)
+            }
         } else {
             touchBridge?.moveTouch(fingerId: 1, x: px, y: py)
         }
